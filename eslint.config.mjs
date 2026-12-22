@@ -11,7 +11,7 @@ export default tseslint.config(
     rules: {
       '@typescript-eslint/consistent-type-imports': 'error',
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
-      // Regra fixa do dev-brain: nada de estilo inline. Visual vai para o CSS, via classes.
+      // Regra fixa do projeto: nada de estilo inline. Visual vai para o CSS, via classes.
       'no-restricted-syntax': [
         'error',
         {

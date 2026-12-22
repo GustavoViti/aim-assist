@@ -5,8 +5,8 @@ Projeto pessoal de estudo de visão computacional. O app recebe a tela do iPhone
 ## Regras de uso
 
 - **Somente no modo treino/offline**, ou para mostrar aos amigos. **Nunca em partida online**: seria trapaça contra pessoas reais e vai contra os termos do jogo.
-- O app **só olha a tela**. Ele não toca no jogo, não lê memória e não mexe no iPhone.
-- O repositório é **privado**. Não publique o código, os binários nem os vídeos.
+- O app **só olha a tela**. Ele não toca no jogo, não lê memória e não mexe no iPhone. Pull requests que mudem isso (automação de toque, injeção, uso em partidas online) não serão aceitos.
+- Projeto independente, sem relação com a Miniclip. 8 Ball Pool é marca dos seus donos.
 
 ## Requisitos
 
@@ -63,4 +63,4 @@ tests/        Vitest sobre o núcleo; fixtures em tests/fixtures/
 gravacoes/    clipes .mp4 (fora do Git)
 ```
 
-A documentação completa (estudo, decisões, backlog) fica no dev-brain, em `04-projetos/assistente-de-mira/`.
+A documentação de estudo e o backlog ficam fora do repositório.

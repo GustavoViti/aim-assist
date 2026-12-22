@@ -11,3 +11,6 @@ gravacoes/*
 *.log
 .DS_Store
 Thumbs.db
+
+# Contexto local do Claude Code (caminhos pessoais)
+CLAUDE.local.md
