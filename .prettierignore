@@ -3,3 +3,4 @@ dist/
 node_modules/
 gravacoes/
 package-lock.json
+tests/fixtures/

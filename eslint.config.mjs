@@ -27,7 +27,13 @@ export default tseslint.config(
     },
   },
   {
-    files: ['src/main/**/*.ts', 'src/preload/**/*.ts', '*.config.*', 'tests/**/*.ts'],
+    files: [
+      'src/main/**/*.ts',
+      'src/preload/**/*.ts',
+      '*.config.*',
+      'tests/**/*.ts',
+      'tools/**/*.ts',
+    ],
     languageOptions: { globals: globals.node },
   },
   {

@@ -9,8 +9,14 @@ import { comprimento, subtrai, type Vetor } from '../nucleo/fisica/geometria'
 import { calculaMira } from '../nucleo/fisica/trajetoria'
 import { AssistenteCalibracao } from './calibracao/assistente'
 import { abrirArquivo, abrirJanela, type FonteDeQuadros } from './captura/fontes'
-import { desenharMesa, desenharMira, desenharPontosCalibracao } from './desenho/desenho'
-import { ClientePipeline } from './pipeline/cliente'
+import {
+  desenharBolasDetectadas,
+  desenharMesa,
+  desenharMira,
+  desenharPontosCalibracao,
+} from './desenho/desenho'
+import { parametrosAnalise } from '../nucleo/deteccao/analise'
+import { ClientePipeline, type Deteccao } from './pipeline/cliente'
 import { pontoNoFrame } from './tela/coordenadas'
 import { elemento, mostrar } from './tela/dom'
 
@@ -42,7 +48,9 @@ const estado = {
   calibracao: null as CalibracaoNormalizada | null,
   modo: 'normal' as Modo,
   assistente: null as AssistenteCalibracao | null,
+  /** Branca posicionada a mao (tecla B). Tem prioridade sobre a detectada; Esc limpa. */
   branca: null as Vetor | null,
+  deteccao: null as Deteccao | null,
   mouse: null as Vetor | null,
   tabelas: CONFIG.tabelasPadrao as number,
   debug: false,
@@ -53,8 +61,11 @@ const estado = {
 
 const pipeline = new ClientePipeline((resultado) => {
   estado.mesaParada = resultado.mesaParada
-  estado.msWorker = resultado.ms
+  estado.msWorker = resultado.msWorker
   estado.msPipeline = resultado.msTotal
+  if (resultado.deteccao) estado.deteccao = resultado.deteccao
+  // Bolas rolando: a deteccao antiga nao vale mais.
+  if (!resultado.mesaParada) estado.deteccao = null
 })
 
 // ---------- Fonte ----------
@@ -221,6 +232,7 @@ window.addEventListener('keydown', (evento) => {
       break
     case 'Escape':
       if (estado.modo === 'calibrando') encerrarCalibracao()
+      else estado.branca = null
       estado.modo = 'normal'
       break
     case ' ':
@@ -267,13 +279,17 @@ function atualizarStatus(agora: number): void {
 }
 
 function desenharPrevisao(mesa: MesaEmPixels): void {
-  const { branca, mouse } = estado
+  const { mouse } = estado
+  const branca = estado.branca ?? estado.deteccao?.branca ?? null
   if (!branca || !mouse || estado.modo !== 'normal') return
   const direcao = subtrai(mouse, branca)
   if (comprimento(direcao) < mesa.raio) return
-  // Por enquanto ainda nao ha deteccao (F4): a branca e posicionada a mao (B) e a mira segue o
-  // mouse. Isso ja permite conferir as tabelas contra o jogo.
-  const resultado = calculaMira(mesa, branca, direcao, [], {
+  // As outras bolas detectadas sao obstaculos. A direcao da mira ainda segue o mouse: ler a
+  // linha-guia do jogo e a F5.
+  const obstaculos = (estado.deteccao?.bolas ?? []).filter(
+    (b) => Math.hypot(b.x - branca.x, b.y - branca.y) > mesa.raio,
+  )
+  const resultado = calculaMira(mesa, branca, direcao, obstaculos, {
     tabelas: estado.tabelas,
     tabelasAlvo: CONFIG.tabelasAlvo,
   })
@@ -295,14 +311,20 @@ function quadro(agora: number): void {
   ctx.drawImage(fonte.elemento, 0, 0, largura, altura)
 
   const mesa = estado.calibracao ? mesaEmPixels(estado.calibracao, largura, altura) : null
-  pipeline.enviar(fonte.elemento, largura, altura, mesa?.jogavel ?? null)
+  const parametros = estado.calibracao
+    ? parametrosAnalise(estado.calibracao, largura, altura)
+    : null
+  pipeline.enviar(fonte.elemento, largura, altura, parametros)
 
   if (estado.modo === 'calibrando' && estado.assistente) {
     desenharPontosCalibracao(ctx, estado.assistente.pontosMarcados, largura)
     return
   }
   if (!mesa) return
-  if (estado.debug) desenharMesa(ctx, mesa)
+  if (estado.debug) {
+    desenharMesa(ctx, mesa)
+    if (estado.deteccao) desenharBolasDetectadas(ctx, estado.deteccao, mesa.raio)
+  }
   desenharPrevisao(mesa)
 }
 

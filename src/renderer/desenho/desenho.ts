@@ -131,3 +131,20 @@ export function desenharPontosCalibracao(
   }
   ctx.restore()
 }
+
+export function desenharBolasDetectadas(
+  ctx: CanvasRenderingContext2D,
+  deteccao: { readonly bolas: readonly Vetor[]; readonly branca: Vetor | null },
+  raio: number,
+): void {
+  ctx.save()
+  // Por fora da bola e grosso o bastante para aparecer com o frame reduzido na tela.
+  const espessura = Math.max(3, raio * 0.2)
+  ctx.lineWidth = espessura
+  for (const bola of deteccao.bolas) {
+    ctx.strokeStyle = bola === deteccao.branca ? CORES.brancaEncacapa : CORES.calibracao
+    circulo(ctx, bola, raio + espessura)
+    ctx.stroke()
+  }
+  ctx.restore()
+}
