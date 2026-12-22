@@ -42,7 +42,7 @@ const statusMesa = elemento('status-mesa', HTMLSpanElement)
 const statusTabelas = elemento('status-tabelas', HTMLSpanElement)
 const statusFps = elemento('status-fps', HTMLSpanElement)
 
-const contexto = tela.getContext('2d', { alpha: false })
+const contexto = tela.getContext('2d')
 if (contexto === null) throw new Error('Canvas 2D indisponivel')
 const ctx = contexto
 
@@ -206,20 +206,23 @@ async function salvarCalibracao(): Promise<void> {
 }
 
 /**
- * Acha a tela do jogo no quadro atual e encaixa nela a calibracao do modo treino. Le os pixels do
- * canvas logo depois de desenhar o video (antes de qualquer desenho por cima).
+ * Canvas so para ler pixels na calibracao automatica. Ler (getImageData) o canvas da tela faz o
+ * Chromium tira-lo da GPU, e dai cada drawImage do video passa a custar ~12 ms de CPU.
  */
+let leitor: OffscreenCanvasRenderingContext2D | null = null
+
+/** Acha a tela do jogo no quadro atual e encaixa nela a calibracao do modo treino. */
 async function calibrarAutomatico(silencioso: boolean): Promise<boolean> {
   const fonte = estado.fonte
   if (!fonte?.pronta()) return false
   const largura = fonte.largura()
   const altura = fonte.altura()
-  if (tela.width !== largura || tela.height !== altura) {
-    tela.width = largura
-    tela.height = altura
+  if (leitor?.canvas.width !== largura || leitor.canvas.height !== altura) {
+    leitor = new OffscreenCanvas(largura, altura).getContext('2d', { willReadFrequently: true })
+    if (leitor === null) return false
   }
-  ctx.drawImage(fonte.elemento, 0, 0, largura, altura)
-  const { data } = ctx.getImageData(0, 0, largura, altura)
+  leitor.drawImage(fonte.elemento, 0, 0, largura, altura)
+  const { data } = leitor.getImageData(0, 0, largura, altura)
   const telaJogo = achaTelaDoJogo({ largura, altura, dados: data }, TELA_TREINO.proporcao)
   if (!telaJogo) {
     if (!silencioso) avisar('Nao achei a tela do jogo: abra o modo treino e tente de novo (A)')
@@ -401,14 +404,18 @@ function quadro(agora: number): void {
   atualizarStatus(agora)
 
   const fonte = estado.fonte
-  if (!fonte?.pronta()) return
+  if (!fonte?.pronta()) {
+    ctx.clearRect(0, 0, tela.width, tela.height)
+    return
+  }
   const largura = fonte.largura()
   const altura = fonte.altura()
   if (tela.width !== largura || tela.height !== altura) {
     tela.width = largura
     tela.height = altura
   }
-  ctx.drawImage(fonte.elemento, 0, 0, largura, altura)
+  // O video aparece por baixo (camada propria); aqui so o desenho do quadro anterior sai.
+  ctx.clearRect(0, 0, largura, altura)
 
   if (estado.autoAte > 0 && estado.modo === 'normal' && agora >= estado.proximaTentativaAuto) {
     if (agora > estado.autoAte) {
