@@ -326,7 +326,8 @@ let inicioSegundo = performance.now()
 function atualizarStatus(agora: number): void {
   quadrosNoSegundo++
   if (agora - inicioSegundo >= 1000) {
-    statusFps.textContent = `${quadrosNoSegundo} fps | worker ${estado.msWorker.toFixed(1)} ms | total ${estado.msPipeline.toFixed(1)} ms`
+    const resolucao = estado.fonte ? `${estado.fonte.largura()}x${estado.fonte.altura()} | ` : ''
+    statusFps.textContent = `${resolucao}${quadrosNoSegundo} fps | worker ${estado.msWorker.toFixed(1)} ms | total ${estado.msPipeline.toFixed(1)} ms`
     quadrosNoSegundo = 0
     inicioSegundo = agora
   }

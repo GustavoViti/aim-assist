@@ -68,6 +68,9 @@ export async function abrirArquivo(arquivo: File, container: HTMLElement): Promi
   return fonteDeVideo(video, arquivo.name, () => URL.revokeObjectURL(url))
 }
 
+/** Maior lado da captura de janela, em pixels. */
+const LARGURA_MAXIMA_CAPTURA = 1280
+
 /** Janela do receptor AirPlay. O main so libera a janela escolhida (setDisplayMediaRequestHandler). */
 export async function abrirJanela(
   id: string,
@@ -76,7 +79,14 @@ export async function abrirJanela(
 ): Promise<FonteDeQuadros> {
   await window.api.escolherJanela(id)
   const fluxo = await navigator.mediaDevices.getDisplayMedia({
-    video: { frameRate: { ideal: 60 } },
+    // A janela ja chega reduzida pelo Windows. Com o receptor maximizado, o quadro inteiro passava
+    // pela copia GPU -> memoria e pela analise: 25 fps e ate 90 ms por quadro no teste real. Com
+    // 1280 px a bola fica com ~10 px de raio, a faixa em que a deteccao foi validada.
+    video: {
+      frameRate: { ideal: 60 },
+      width: { max: LARGURA_MAXIMA_CAPTURA },
+      height: { max: LARGURA_MAXIMA_CAPTURA },
+    },
     audio: false,
   })
   const video = document.createElement('video')
