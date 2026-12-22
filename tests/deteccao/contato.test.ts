@@ -96,4 +96,26 @@ describe('leitura do contato desenhado pelo jogo', () => {
     const img = cena(false)
     expect(leContato(img, branca, { x: 1, y: 0 }, 60, [branca], RAIO)).toBeNull()
   })
+
+  it('num grupo encostado no anel, vale a bola que tem a linha do jogo', () => {
+    const img = mesa()
+    const outra = { x: 200 + 2 * RAIO * Math.cos(0.6), y: 120 + 2 * RAIO * Math.sin(0.6) }
+    traco(img, { x: branca.x + RAIO, y: 120 }, { x: fantasma.x - RAIO, y: 120 })
+    bola(img, alvo, [30, 140, 40])
+    bola(img, outra, [30, 60, 200])
+    anel(img, fantasma)
+    bola(img, branca, [240, 236, 225])
+    const inicio = {
+      x: outra.x + RAIO * 1.2 * Math.cos(0.6),
+      y: outra.y + RAIO * 1.2 * Math.sin(0.6),
+    }
+    traco(img, inicio, {
+      x: outra.x + RAIO * 6 * Math.cos(0.6),
+      y: outra.y + RAIO * 6 * Math.sin(0.6),
+    })
+    const c = leContato(img, branca, { x: 1, y: 0 }, 60, [branca, alvo, outra], RAIO)
+    expect(c?.alvo).toEqual(outra)
+    const angulo = Math.atan2(c?.direcaoAlvo.y ?? 0, c?.direcaoAlvo.x ?? 0)
+    expect(Math.abs(angulo - 0.6)).toBeLessThan(0.03)
+  })
 })
