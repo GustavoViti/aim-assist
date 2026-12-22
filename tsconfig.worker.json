@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "WebWorker"],
+    "types": []
+  },
+  "include": [
+    "src/renderer/worker/**/*.ts",
+    "src/renderer/pipeline/mensagens.ts",
+    "src/nucleo/**/*.ts"
+  ]
+}

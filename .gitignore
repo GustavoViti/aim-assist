@@ -1,0 +1,13 @@
+node_modules/
+out/
+dist/
+
+# Clipes gravados do iPhone: grandes demais para o Git. Os prints usados em teste ficam em tests/fixtures/.
+gravacoes/*
+!gravacoes/.gitkeep
+
+.env
+.env.*
+*.log
+.DS_Store
+Thumbs.db

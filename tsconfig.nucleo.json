@@ -1,0 +1,9 @@
+{
+  "//": "O nucleo e TypeScript puro: sem DOM, sem Node, sem Electron. Este tsconfig garante isso no typecheck.",
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023"],
+    "types": []
+  },
+  "include": ["src/nucleo/**/*.ts"]
+}

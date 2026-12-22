@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <!--
+      style-src com 'unsafe-inline' so porque o Vite injeta o CSS por <style> em desenvolvimento.
+      O app nao carrega nada remoto e o codigo nunca usa o atributo style.
+    -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self' blob:; connect-src 'self' ws://localhost:*; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Assistente de Mira</title>
+    <link rel="stylesheet" href="./estilo.css" />
+  </head>
+  <body>
+    <header class="barra">
+      <div class="grupo">
+        <button id="btn-arquivo" type="button">Abrir video</button>
+        <input
+          id="entrada-arquivo"
+          class="oculto"
+          type="file"
+          accept="video/*,image/png,image/jpeg"
+        />
+      </div>
+
+      <div class="grupo">
+        <select id="lista-janelas" aria-label="Janela do receptor AirPlay">
+          <option value="">Janela do AirPlay...</option>
+        </select>
+        <button id="btn-atualizar-janelas" type="button" title="Atualizar lista">Atualizar</button>
+        <button id="btn-usar-janela" type="button">Capturar janela</button>
+      </div>
+
+      <div class="grupo">
+        <select id="lista-calibracoes" aria-label="Calibracao da mesa">
+          <option value="">Sem calibracao</option>
+        </select>
+        <button id="btn-calibrar" type="button">Calibrar (C)</button>
+      </div>
+
+      <div class="grupo status">
+        <span id="status-mesa" class="selo">Sem fonte</span>
+        <span id="status-tabelas" class="selo">2 tabelas</span>
+        <span id="status-fps" class="selo">0 fps</span>
+      </div>
+    </header>
+
+    <main class="palco">
+      <canvas id="tela"></canvas>
+      <p id="vazio" class="vazio">
+        Abra um video gravado no modo treino ou capture a janela do receptor AirPlay.
+      </p>
+    </main>
+
+    <section id="painel-calibracao" class="painel oculto" aria-live="polite">
+      <p id="instrucao-calibracao" class="instrucao"></p>
+      <div id="salvar-calibracao" class="grupo oculto">
+        <label for="nome-calibracao">Nome da mesa</label>
+        <input id="nome-calibracao" type="text" value="padrao" maxlength="40" spellcheck="false" />
+        <button id="btn-salvar-calibracao" type="button">Salvar</button>
+      </div>
+      <button id="btn-cancelar-calibracao" type="button" class="secundario">Cancelar (Esc)</button>
+    </section>
+
+    <footer class="ajuda">
+      <span><kbd>B</kbd> posicionar a branca</span>
+      <span><kbd>1</kbd>-<kbd>3</kbd> tabelas</span>
+      <span><kbd>D</kbd> debug</span>
+      <span><kbd>C</kbd> calibrar</span>
+      <span><kbd>Espaco</kbd> pausar video</span>
+      <span><kbd>F11</kbd> tela cheia</span>
+      <span class="aviso">Somente modo treino.</span>
+    </footer>
+
+    <div id="fontes" class="fontes-ocultas" aria-hidden="true"></div>
+
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

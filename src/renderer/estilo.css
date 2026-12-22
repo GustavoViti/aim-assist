@@ -1,0 +1,183 @@
+:root {
+  --fundo: #0d1110;
+  --superficie: #161c1a;
+  --borda: #26302c;
+  --texto: #e4ebe8;
+  --texto-suave: #8a9893;
+  --destaque: #3ddc97;
+  --alerta: #f5b041;
+  --raio: 6px;
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  font-size: 14px;
+  color: var(--texto);
+  background: var(--fundo);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  overflow: hidden;
+}
+
+.oculto {
+  display: none !important;
+}
+
+/* Elementos de video/imagem que alimentam o canvas: precisam estar no DOM, mas invisiveis. */
+.fontes-ocultas {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.barra {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: center;
+  padding: 8px 12px;
+  background: var(--superficie);
+  border-bottom: 1px solid var(--borda);
+}
+
+.grupo {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.status {
+  margin-left: auto;
+}
+
+button,
+select,
+input[type='text'] {
+  font: inherit;
+  color: var(--texto);
+  background: var(--fundo);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio);
+  padding: 5px 10px;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:hover,
+select:hover {
+  border-color: var(--destaque);
+}
+
+button.ativo {
+  border-color: var(--destaque);
+  color: var(--destaque);
+}
+
+button.secundario {
+  color: var(--texto-suave);
+}
+
+select {
+  max-width: 260px;
+}
+
+.selo {
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--borda);
+  color: var(--texto-suave);
+  font-variant-numeric: tabular-nums;
+}
+
+.selo.parada {
+  color: var(--destaque);
+  border-color: var(--destaque);
+}
+
+.selo.movendo {
+  color: var(--alerta);
+  border-color: var(--alerta);
+}
+
+.palco {
+  position: relative;
+  min-height: 0;
+  background: #050706;
+}
+
+#tela {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  cursor: crosshair;
+}
+
+.vazio {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  color: var(--texto-suave);
+  pointer-events: none;
+}
+
+.painel {
+  position: fixed;
+  top: 64px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 10px 14px;
+  background: var(--superficie);
+  border: 1px solid var(--destaque);
+  border-radius: var(--raio);
+}
+
+.instrucao {
+  margin: 0;
+}
+
+.ajuda {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  padding: 6px 12px;
+  color: var(--texto-suave);
+  background: var(--superficie);
+  border-top: 1px solid var(--borda);
+  font-size: 12px;
+}
+
+.ajuda .aviso {
+  margin-left: auto;
+  color: var(--alerta);
+}
+
+kbd {
+  padding: 0 5px;
+  border: 1px solid var(--borda);
+  border-radius: 4px;
+  font-family: inherit;
+  color: var(--texto);
+}
