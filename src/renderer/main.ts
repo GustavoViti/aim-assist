@@ -48,11 +48,13 @@ const estado = {
   debug: false,
   mesaParada: false,
   msWorker: 0,
+  msPipeline: 0,
 }
 
 const pipeline = new ClientePipeline((resultado) => {
   estado.mesaParada = resultado.mesaParada
   estado.msWorker = resultado.ms
+  estado.msPipeline = resultado.msTotal
 })
 
 // ---------- Fonte ----------
@@ -241,7 +243,7 @@ let inicioSegundo = performance.now()
 function atualizarStatus(agora: number): void {
   quadrosNoSegundo++
   if (agora - inicioSegundo >= 1000) {
-    statusFps.textContent = `${quadrosNoSegundo} fps | ${estado.msWorker.toFixed(1)} ms`
+    statusFps.textContent = `${quadrosNoSegundo} fps | worker ${estado.msWorker.toFixed(1)} ms | total ${estado.msPipeline.toFixed(1)} ms`
     quadrosNoSegundo = 0
     inicioSegundo = agora
   }
@@ -293,7 +295,7 @@ function quadro(agora: number): void {
   ctx.drawImage(fonte.elemento, 0, 0, largura, altura)
 
   const mesa = estado.calibracao ? mesaEmPixels(estado.calibracao, largura, altura) : null
-  pipeline.enviar(fonte.elemento, mesa?.jogavel ?? null)
+  pipeline.enviar(fonte.elemento, largura, altura, mesa?.jogavel ?? null)
 
   if (estado.modo === 'calibrando' && estado.assistente) {
     desenharPontosCalibracao(ctx, estado.assistente.pontosMarcados, largura)
