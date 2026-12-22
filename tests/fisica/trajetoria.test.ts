@@ -186,3 +186,37 @@ describe('calculaMira', () => {
     expect(r.alvo?.fim).toBe('cacapa')
   })
 })
+
+describe('calculaMira com o contato desenhado pelo jogo', () => {
+  const opcoes = { tabelas: 2, tabelasAlvo: 1 }
+  const branca = { x: 10, y: 25 }
+  const bolas = [{ x: 50, y: 25.6 }]
+
+  it('usa o anel e a direcao do jogo em vez da conta', () => {
+    const direcaoAlvo = unitario(1, -0.2)
+    const r = calculaMira(mesaSemCacapas, branca, { x: 1, y: 0 }, bolas, {
+      ...opcoes,
+      contatoDoJogo: { fantasma: { x: 48.2, y: 25.1 }, alvo: { x: 50.1, y: 25.5 }, direcaoAlvo },
+    })
+    pertoDe(r.contato?.fantasma, 48.2, 25.1)
+    expect(r.contato?.bola).toBe(0)
+    const [inicio, proximo] = r.alvo?.pontos ?? []
+    pertoDe(inicio, 50, 25.6)
+    const saida = unitario((proximo?.x ?? 0) - 50, (proximo?.y ?? 0) - 25.6)
+    expect(produtoEscalar(saida, direcaoAlvo)).toBeCloseTo(1)
+  })
+
+  it('ignora o contato do jogo se a bola dele nao foi detectada', () => {
+    const r = calculaMira(mesaSemCacapas, branca, { x: 1, y: 0 }, bolas, {
+      ...opcoes,
+      contatoDoJogo: {
+        fantasma: { x: 70, y: 40 },
+        alvo: { x: 72, y: 41 },
+        direcaoAlvo: { x: 1, y: 0 },
+      },
+    })
+    // Volta para a conta: a branca bate na bola detectada.
+    expect(r.contato?.bola).toBe(0)
+    expect(r.contato?.fantasma.x).toBeLessThan(50)
+  })
+})

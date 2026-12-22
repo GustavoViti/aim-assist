@@ -1,3 +1,4 @@
+import type { ContatoDoJogo } from '../../nucleo/fisica/trajetoria'
 import type { OpcoesDeteccaoBolas } from '../../nucleo/deteccao/bolas'
 import type { Vetor } from '../../nucleo/fisica/geometria'
 
@@ -50,6 +51,8 @@ export interface ResultadoPipeline {
   readonly branca: number | null
   /** Direcao da mira (unitaria), ou null. Roda em todo quadro. */
   readonly mira: Vetor | null
+  /** Primeiro contato desenhado pelo jogo (anel e linha da bola alvo), em pixels da analise. */
+  readonly contato: ContatoDoJogo | null
   /** De onde veio a mira: a guia do jogo ou, sem ela, o taco atras da branca. */
   readonly origemMira: 'guia' | 'taco' | null
 }

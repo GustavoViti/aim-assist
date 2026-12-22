@@ -62,6 +62,20 @@ export interface OpcoesMira {
   readonly tabelas: number
   /** Numero maximo de tabelas da bola atingida. */
   readonly tabelasAlvo: number
+  /**
+   * Primeiro contato como o jogo desenha (anel da bola-fantasma e linha da bola alvo). Quando
+   * vem, substitui o contato calculado: a posicao detectada das bolas erra 1-2 px, e isso dava
+   * de 2 a 13 graus de erro na bola alvo (teste5). A fisica so prolonga dali em diante.
+   */
+  readonly contatoDoJogo?: ContatoDoJogo
+}
+
+export interface ContatoDoJogo {
+  readonly fantasma: Vetor
+  /** Centro da bola atingida (para achar qual das bolas e). */
+  readonly alvo: Vetor
+  /** Direcao em que a bola atingida sai. */
+  readonly direcaoAlvo: Vetor
 }
 
 /** Abaixo disto (seno do angulo de corte) a batida e considerada reta e a branca para. */
@@ -148,7 +162,11 @@ export function calculaMira(
   bolas: readonly Vetor[],
   opcoes: OpcoesMira,
 ): ResultadoMira {
-  const trajetoriaBranca = tracaRaio(mesa, branca, direcao, bolas, opcoes.tabelas)
+  const doJogo = opcoes.contatoDoJogo
+    ? contatoNoJogo(opcoes.contatoDoJogo, branca, bolas, mesa.raio)
+    : null
+  const trajetoriaBranca =
+    doJogo?.trajetoria ?? tracaRaio(mesa, branca, direcao, bolas, opcoes.tabelas)
   const indice = trajetoriaBranca.bola
   const fantasma = trajetoriaBranca.pontos.at(-1)
   const alvoCentro = indice === null ? undefined : bolas[indice]
@@ -158,7 +176,7 @@ export function calculaMira(
   }
 
   const outras = bolas.filter((_, i) => i !== indice)
-  const normal = normaliza(subtrai(alvoCentro, fantasma))
+  const normal = doJogo?.normal ?? normaliza(subtrai(alvoCentro, fantasma))
   if (normal === null) {
     return {
       branca: trajetoriaBranca,
@@ -183,5 +201,36 @@ export function calculaMira(
     contato: { fantasma, bola: indice },
     alvo,
     brancaDepois,
+  }
+}
+
+/** Trajetoria ate o contato desenhado pelo jogo; null se a bola atingida nao estiver na lista. */
+function contatoNoJogo(
+  contato: ContatoDoJogo,
+  branca: Vetor,
+  bolas: readonly Vetor[],
+  raio: number,
+): { trajetoria: Trajetoria; normal: Vetor } | null {
+  let indice: number | null = null
+  let melhor = raio
+  bolas.forEach((b, i) => {
+    const d = distancia(b, contato.alvo)
+    if (d <= melhor) {
+      melhor = d
+      indice = i
+    }
+  })
+  const normal = normaliza(contato.direcaoAlvo)
+  const ida = normaliza(subtrai(contato.fantasma, branca))
+  if (indice === null || !normal || !ida) return null
+  return {
+    trajetoria: {
+      pontos: [branca, contato.fantasma],
+      fim: 'bola',
+      cacapa: null,
+      bola: indice,
+      direcaoFinal: ida,
+    },
+    normal,
   }
 }

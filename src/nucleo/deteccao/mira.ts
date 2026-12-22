@@ -14,6 +14,11 @@ export interface OpcoesMira {
   readonly raio: number
   /** Ate onde procurar a guia, em raios. Padrao 16: o bastante para menos de 1 grau de erro. */
   readonly alcance?: number
+  /**
+   * So procura perto desta direcao (+-graus). Serve para ler as linhas curtas que o jogo desenha
+   * no contato (bola alvo e desvio da branca), que saem de outra bola e nao da branca.
+   */
+  readonly setor?: { readonly direcao: Vetor; readonly graus: number }
 }
 
 export interface Mira {
@@ -316,6 +321,15 @@ export function detectaMira(img: ImagemRGBA, branca: Vetor, opcoes: OpcoesMira):
     )
     trechos.push(trecho)
     comprimentos[k] = trecho.ate - trecho.de + 1
+  }
+  if (opcoes.setor) {
+    const centro = Math.atan2(opcoes.setor.direcao.y, opcoes.setor.direcao.x)
+    const limite = (opcoes.setor.graus * Math.PI) / 180
+    for (let k = 0; k < passos; k++) {
+      const a = (k / passos) * 2 * Math.PI
+      const d = Math.abs(((a - centro + 3 * Math.PI) % (2 * Math.PI)) - Math.PI)
+      if (d > limite) comprimentos[k] = 0
+    }
   }
   let melhor = 0
   for (let k = 1; k < passos; k++) if (comprimentos[k] > comprimentos[melhor]) melhor = k

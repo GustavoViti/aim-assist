@@ -1,9 +1,11 @@
 import { CONFIG } from '../../nucleo/config'
 import { detectaBolas } from '../../nucleo/deteccao/bolas'
 import { DetectorMesaParada } from '../../nucleo/deteccao/estadoMesa'
+import { leContato } from '../../nucleo/deteccao/contato'
 import { detectaMira } from '../../nucleo/deteccao/mira'
 import { ConfirmaTaco, detectaTaco } from '../../nucleo/deteccao/taco'
 import type { Vetor } from '../../nucleo/fisica/geometria'
+import type { ContatoDoJogo } from '../../nucleo/fisica/trajetoria'
 import { paraCinza } from '../../nucleo/imagem/cinza'
 import type { FalhaPipeline, PedidoPipeline, ResultadoPipeline } from '../pipeline/mensagens'
 
@@ -21,6 +23,8 @@ const INTERVALO_DETECCAO_MS = 500
 /** Branca da ultima deteccao, na imagem analisada: a guia e procurada em volta dela. */
 let brancaAtual: Vetor | null = null
 const confirmaTaco = new ConfirmaTaco()
+/** Bolas da ultima deteccao, para achar qual delas o anel do jogo toca. */
+let bolasAtuais: readonly Vetor[] = []
 
 /** Copia os pixels do bitmap (ja reduzido pela GPU) por um canvas. */
 function lerBitmap(
@@ -124,6 +128,7 @@ function analisa(
     // Mirando, o taco pode cobrir a branca: sem ela, fica a deteccao anterior.
     if (mesaParada || resultado.branca !== null) {
       bolas = resultado.bolas.map((b) => b.centro)
+      bolasAtuais = bolas
       branca = resultado.branca
       brancaAtual = branca === null ? null : (resultado.bolas[branca]?.centro ?? null)
     }
@@ -135,11 +140,21 @@ function analisa(
   let mira: Vetor | null = null
   let origemMira: ResultadoPipeline['origemMira'] = null
   let tacoVisto = false
+  let contato: ContatoDoJogo | null = null
   if (opcoesBolas !== null && brancaAtual !== null) {
     const imagem = { largura, altura, dados: pixels }
-    mira = detectaMira(imagem, brancaAtual, { raio: opcoesBolas.raio })?.direcao ?? null
-    if (mira) {
+    const guia = detectaMira(imagem, brancaAtual, { raio: opcoesBolas.raio })
+    mira = guia?.direcao ?? null
+    if (guia) {
       origemMira = 'guia'
+      contato = leContato(
+        imagem,
+        brancaAtual,
+        guia.direcao,
+        guia.comprimento,
+        bolasAtuais,
+        opcoesBolas.raio,
+      )
       confirmaTaco.reinicia()
     } else {
       // Branca encostada numa bola ou na tabela: a guia e curta demais, mas o taco aparece.
@@ -165,6 +180,7 @@ function analisa(
     branca,
     mira,
     origemMira,
+    contato,
   }
   escopo.postMessage(resposta)
 }

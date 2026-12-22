@@ -1,6 +1,7 @@
 import { CONFIG } from '../../nucleo/config'
 import { paraFrame, type ParametrosAnalise } from '../../nucleo/deteccao/analise'
 import type { Vetor } from '../../nucleo/fisica/geometria'
+import type { ContatoDoJogo } from '../../nucleo/fisica/trajetoria'
 import type { PedidoPipeline, RespostaPipeline } from './mensagens'
 
 export interface Deteccao {
@@ -26,6 +27,8 @@ export interface ResultadoAnalise {
   /** Direcao lida na guia do jogo; a escala da analise e uniforme, entao vale igual no frame. */
   readonly mira: Vetor | null
   readonly origemMira: 'guia' | 'taco' | null
+  /** Primeiro contato desenhado pelo jogo, em pixels do frame. */
+  readonly contato: ContatoDoJogo | null
 }
 
 /**
@@ -67,6 +70,14 @@ export class ClientePipeline {
         deteccao,
         mira: r.mira,
         origemMira: r.origemMira,
+        contato:
+          r.contato && parametros
+            ? {
+                fantasma: paraFrame(r.contato.fantasma, parametros),
+                alvo: paraFrame(r.contato.alvo, parametros),
+                direcaoAlvo: r.contato.direcaoAlvo,
+              }
+            : null,
       })
     }
     this.worker.onerror = (evento) => {

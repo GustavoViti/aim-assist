@@ -6,7 +6,7 @@ import {
 } from '../nucleo/calibracao'
 import { CONFIG } from '../nucleo/config'
 import { comprimento, subtrai, type Vetor } from '../nucleo/fisica/geometria'
-import { calculaMira } from '../nucleo/fisica/trajetoria'
+import { calculaMira, type ContatoDoJogo } from '../nucleo/fisica/trajetoria'
 import { AssistenteCalibracao } from './calibracao/assistente'
 import { abrirArquivo, abrirJanela, type FonteDeQuadros } from './captura/fontes'
 import {
@@ -63,6 +63,9 @@ const estado = {
   origemMira: null as 'guia' | 'taco' | 'mouse' | null,
   /** De onde veio a ultima mira lida no worker (guia ou taco). */
   origemLida: null as 'guia' | 'taco' | null,
+  /** Contato desenhado pelo jogo no ultimo quadro com guia, e quando chegou (performance.now). */
+  contato: null as ContatoDoJogo | null,
+  contatoEm: 0,
   mouse: null as Vetor | null,
   /** Quando o mouse se mexeu pela ultima vez (performance.now). */
   mouseEm: 0,
@@ -117,6 +120,14 @@ async function alternarGravacao(): Promise<void> {
 const pipeline = new ClientePipeline((resultado) => {
   estado.mira = estabilizador.atualiza(resultado.mira, performance.now())
   if (resultado.origemMira) estado.origemLida = resultado.origemMira
+  // Quadro com guia sem anel lido: nao ha contato. Sem guia, a mira e segurada por um instante
+  // (estabilizador) e o ultimo contato vale junto com ela.
+  if (resultado.mira) {
+    estado.contato = resultado.contato
+    estado.contatoEm = performance.now()
+  } else if (performance.now() - estado.contatoEm > CONFIG.mira.seguraMs) {
+    estado.contato = null
+  }
   estado.mesaParada = resultado.mesaParada
   estado.msWorker = resultado.msWorker
   estado.tempos = resultado.tempos
@@ -443,9 +454,11 @@ function desenharPrevisao(mesa: MesaEmPixels): void {
   const obstaculos = (estado.deteccao?.bolas ?? []).filter(
     (b) => Math.hypot(b.x - branca.x, b.y - branca.y) > mesa.raio,
   )
+  const contato = estado.origemMira === 'guia' ? estado.contato : null
   const resultado = calculaMira(mesa, branca, direcao, obstaculos, {
     tabelas: estado.tabelas,
     tabelasAlvo: CONFIG.tabelasAlvo,
+    ...(contato ? { contatoDoJogo: contato } : {}),
   })
   desenharMira(ctx, mesa, branca, resultado)
 }
