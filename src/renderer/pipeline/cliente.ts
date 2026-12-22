@@ -1,7 +1,7 @@
 import { CONFIG } from '../../nucleo/config'
 import { paraFrame, type ParametrosAnalise } from '../../nucleo/deteccao/analise'
 import type { Vetor } from '../../nucleo/fisica/geometria'
-import type { PedidoPipeline, ResultadoPipeline } from './mensagens'
+import type { PedidoPipeline, RespostaPipeline } from './mensagens'
 
 export interface Deteccao {
   /** Centros das bolas, em pixels do frame. */
@@ -12,6 +12,13 @@ export interface Deteccao {
 export interface ResultadoAnalise {
   readonly mesaParada: boolean
   readonly msWorker: number
+  /** Partes do tempo: criar o bitmap reduzido (GPU), copiar os pixels no worker, bolas e mira. */
+  readonly tempos: {
+    readonly bitmap: number
+    readonly leitura: number
+    readonly bolas: number
+    readonly mira: number
+  }
   /** Do pedido ate a resposta: recorte + reducao (GPU) + transferencia + worker. */
   readonly msTotal: number
   /** null quando a deteccao nao rodou neste quadro. */
@@ -29,14 +36,22 @@ export class ClientePipeline {
   private ocupado = false
   private inicioPedido = 0
   private parametrosPedido: ParametrosAnalise | null = null
+  private msBitmap = 0
+  /** Le direto do VideoFrame (captura ao vivo). Desliga sozinho se o worker nao conseguir. */
+  private usarQuadro = true
+  private ultimoPedidoFoiQuadro = false
 
   constructor(aoResultado: (resultado: ResultadoAnalise) => void) {
     this.worker = new Worker(new URL('../worker/pipeline.worker.ts', import.meta.url), {
       type: 'module',
     })
-    this.worker.onmessage = (evento: MessageEvent<ResultadoPipeline>) => {
+    this.worker.onmessage = (evento: MessageEvent<RespostaPipeline>) => {
       this.ocupado = false
       const r = evento.data
+      if ('falhou' in r) {
+        if (this.ultimoPedidoFoiQuadro) this.usarQuadro = false
+        return
+      }
       const parametros = this.parametrosPedido
       let deteccao: Deteccao | null = null
       if (r.bolas !== null && parametros !== null) {
@@ -46,6 +61,7 @@ export class ClientePipeline {
       aoResultado({
         mesaParada: r.mesaParada,
         msWorker: r.ms,
+        tempos: { bitmap: this.msBitmap, leitura: r.msLeitura, bolas: r.msBolas, mira: r.msMira },
         msTotal: performance.now() - this.inicioPedido,
         deteccao,
         mira: r.mira,
@@ -78,6 +94,18 @@ export class ClientePipeline {
     const sy = Math.max(0, r.y0)
     const sw = Math.max(1, Math.min(larguraFrame, r.x1) - sx)
     const sh = Math.max(1, Math.min(alturaFrame, r.y1) - sy)
+    if (
+      this.usarQuadro &&
+      parametros !== null &&
+      parametros.fator === 1 &&
+      origem instanceof HTMLVideoElement &&
+      origem.srcObject !== null
+    ) {
+      this.enviarQuadro(origem, larguraFrame, alturaFrame, sx, sy, sw, sh, parametros)
+      return
+    }
+    this.ultimoPedidoFoiQuadro = false
+
     const largura = parametros ? Math.floor(sw / parametros.fator) : sw * CONFIG.mesaParada.escala
     const altura = parametros ? Math.floor(sh / parametros.fator) : sh * CONFIG.mesaParada.escala
 
@@ -87,11 +115,60 @@ export class ClientePipeline {
       resizeQuality: 'medium',
     })
       .then((bitmap) => {
-        const pedido: PedidoPipeline = { bitmap, opcoesBolas: parametros?.opcoesBolas ?? null }
+        this.msBitmap = performance.now() - this.inicioPedido
+        const pedido: PedidoPipeline = {
+          tipo: 'bitmap',
+          bitmap,
+          opcoesBolas: parametros?.opcoesBolas ?? null,
+        }
         this.worker.postMessage(pedido, [bitmap])
       })
       .catch(() => {
         this.ocupado = false
       })
+  }
+
+  /**
+   * Captura ao vivo sem reducao (fator 1): manda o VideoFrame e o worker copia so a mesa. O I420
+   * exige retangulo em pixels pares, entao copia um pouco a mais e o worker recorta.
+   */
+  private enviarQuadro(
+    video: HTMLVideoElement,
+    larguraFrame: number,
+    alturaFrame: number,
+    sx: number,
+    sy: number,
+    sw: number,
+    sh: number,
+    parametros: ParametrosAnalise,
+  ): void {
+    this.ultimoPedidoFoiQuadro = true
+    let quadro: VideoFrame
+    try {
+      quadro = new VideoFrame(video)
+    } catch {
+      this.usarQuadro = false
+      this.ocupado = false
+      return
+    }
+    const visivel = quadro.visibleRect
+    const x = sx - (sx % 2)
+    const y = sy - (sy % 2)
+    const x1 = Math.min(larguraFrame, sx + sw + ((sx + sw) % 2))
+    const y1 = Math.min(alturaFrame, sy + sh + ((sy + sh) % 2))
+    this.msBitmap = performance.now() - this.inicioPedido
+    const pedido: PedidoPipeline = {
+      tipo: 'quadro',
+      quadro,
+      copia: {
+        x: x + (visivel?.x ?? 0),
+        y: y + (visivel?.y ?? 0),
+        largura: x1 - x,
+        altura: y1 - y,
+      },
+      recorte: { x: sx - x, y: sy - y, largura: sw, altura: sh },
+      opcoesBolas: parametros.opcoesBolas,
+    }
+    this.worker.postMessage(pedido, [quadro])
   }
 }

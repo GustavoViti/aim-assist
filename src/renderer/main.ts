@@ -66,6 +66,7 @@ const estado = {
   mesaParada: false,
   msWorker: 0,
   msPipeline: 0,
+  tempos: { bitmap: 0, leitura: 0, bolas: 0, mira: 0 },
   /** Ate quando tentar a calibracao automatica a cada quadro (0 = nao tentar). */
   autoAte: 0,
   proximaTentativaAuto: 0,
@@ -83,6 +84,7 @@ const pipeline = new ClientePipeline((resultado) => {
   estado.mira = estabilizador.atualiza(resultado.mira, performance.now())
   estado.mesaParada = resultado.mesaParada
   estado.msWorker = resultado.msWorker
+  estado.tempos = resultado.tempos
   estado.msPipeline = resultado.msTotal
   if (resultado.deteccao) estado.deteccao = resultado.deteccao
   // Bolas rolando: a deteccao antiga nao vale mais. Girar a mira tambem conta como movimento,
@@ -327,7 +329,8 @@ function atualizarStatus(agora: number): void {
   quadrosNoSegundo++
   if (agora - inicioSegundo >= 1000) {
     const resolucao = estado.fonte ? `${estado.fonte.largura()}x${estado.fonte.altura()} | ` : ''
-    statusFps.textContent = `${resolucao}${quadrosNoSegundo} fps | worker ${estado.msWorker.toFixed(1)} ms | total ${estado.msPipeline.toFixed(1)} ms`
+    const t = estado.tempos
+    statusFps.textContent = `${resolucao}${quadrosNoSegundo} fps | total ${estado.msPipeline.toFixed(0)} ms (bitmap ${t.bitmap.toFixed(0)}, leitura ${t.leitura.toFixed(0)}, mira ${t.mira.toFixed(0)}, bolas ${t.bolas.toFixed(0)})`
     quadrosNoSegundo = 0
     inicioSegundo = agora
   }

@@ -4,7 +4,7 @@ import { DetectorMesaParada } from '../../nucleo/deteccao/estadoMesa'
 import { detectaMira } from '../../nucleo/deteccao/mira'
 import type { Vetor } from '../../nucleo/fisica/geometria'
 import { paraCinza } from '../../nucleo/imagem/cinza'
-import type { PedidoPipeline, ResultadoPipeline } from '../pipeline/mensagens'
+import type { FalhaPipeline, PedidoPipeline, ResultadoPipeline } from '../pipeline/mensagens'
 
 /*
  * Analise fora da thread da tela: estado da mesa e leitura da guia em todo quadro, deteccao das
@@ -20,41 +20,106 @@ const INTERVALO_DETECCAO_MS = 500
 /** Branca da ultima deteccao, na imagem analisada: a guia e procurada em volta dela. */
 let brancaAtual: Vetor | null = null
 
-escopo.onmessage = (evento: MessageEvent<PedidoPipeline>) => {
-  const inicio = performance.now()
-  const { bitmap, opcoesBolas } = evento.data
+/** Copia os pixels do bitmap (ja reduzido pela GPU) por um canvas. */
+function lerBitmap(
+  bitmap: ImageBitmap,
+): { pixels: Uint8ClampedArray; largura: number; altura: number } | null {
   const { width: largura, height: altura } = bitmap
-
   if (tela === null || tela.width !== largura || tela.height !== altura) {
     tela = new OffscreenCanvas(largura, altura)
-    detector.reinicia()
-    ultimaDeteccao = 0
-    brancaAtual = null
   }
   const ctx = tela.getContext('2d', { willReadFrequently: true })
   if (ctx === null) {
     bitmap.close()
-    return
+    return null
   }
-
   ctx.drawImage(bitmap, 0, 0)
   bitmap.close()
-  const pixels = ctx.getImageData(0, 0, largura, altura).data
+  return { pixels: ctx.getImageData(0, 0, largura, altura).data, largura, altura }
+}
+
+/** Copia so o recorte da mesa do VideoFrame, ja em RGBA. */
+async function lerQuadro(
+  pedido: Extract<PedidoPipeline, { tipo: 'quadro' }>,
+): Promise<{ pixels: Uint8ClampedArray; largura: number; altura: number }> {
+  const { quadro, copia, recorte } = pedido
+  const buffer = new Uint8ClampedArray(copia.largura * copia.altura * 4)
+  try {
+    await quadro.copyTo(buffer, {
+      rect: { x: copia.x, y: copia.y, width: copia.largura, height: copia.altura },
+      format: 'RGBA',
+    })
+  } finally {
+    quadro.close()
+  }
+  if (recorte.x === 0 && recorte.y === 0 && recorte.largura === copia.largura) {
+    return { pixels: buffer.subarray(0, recorte.largura * recorte.altura * 4), ...dims(recorte) }
+  }
+  const pixels = new Uint8ClampedArray(recorte.largura * recorte.altura * 4)
+  for (let y = 0; y < recorte.altura; y++) {
+    const de = ((recorte.y + y) * copia.largura + recorte.x) * 4
+    pixels.set(buffer.subarray(de, de + recorte.largura * 4), y * recorte.largura * 4)
+  }
+  return { pixels, ...dims(recorte) }
+}
+
+function dims(r: { largura: number; altura: number }): { largura: number; altura: number } {
+  return { largura: r.largura, altura: r.altura }
+}
+
+let ultimoTamanho = ''
+
+escopo.onmessage = (evento: MessageEvent<PedidoPipeline>) => {
+  const inicio = performance.now()
+  const pedido = evento.data
+  const leitura =
+    pedido.tipo === 'bitmap' ? Promise.resolve(lerBitmap(pedido.bitmap)) : lerQuadro(pedido)
+  leitura
+    .then((lido) => {
+      if (lido === null) return
+      analisa(lido.pixels, lido.largura, lido.altura, pedido.opcoesBolas, inicio)
+    })
+    .catch((erro: unknown) => {
+      // Sem resposta o cliente ficaria ocupado para sempre: responde um quadro vazio.
+      console.error('Falha ao ler o quadro:', erro)
+      const falha: FalhaPipeline = { falhou: true }
+      escopo.postMessage(falha)
+    })
+}
+
+function analisa(
+  pixels: Uint8ClampedArray,
+  largura: number,
+  altura: number,
+  opcoesBolas: PedidoPipeline['opcoesBolas'],
+  inicio: number,
+): void {
+  const tamanho = `${largura}x${altura}`
+  if (tamanho !== ultimoTamanho) {
+    ultimoTamanho = tamanho
+    detector.reinicia()
+    ultimaDeteccao = 0
+    brancaAtual = null
+  }
+  const fimLeitura = performance.now()
   const mesaParada = detector.atualiza(paraCinza(pixels, largura * altura))
 
   let bolas: ResultadoPipeline['bolas'] = null
   let branca: number | null = null
   const agora = performance.now()
+  let msBolas = 0
   if (opcoesBolas !== null && mesaParada && agora - ultimaDeteccao >= INTERVALO_DETECCAO_MS) {
     const resultado = detectaBolas({ largura, altura, dados: pixels }, opcoesBolas)
     bolas = resultado.bolas.map((b) => b.centro)
     branca = resultado.branca
     brancaAtual = branca === null ? null : (resultado.bolas[branca]?.centro ?? null)
     ultimaDeteccao = agora
+    msBolas = performance.now() - agora
   }
   // Com movimento, a deteccao e refeita assim que a mesa parar.
   if (!mesaParada) ultimaDeteccao = 0
 
+  const inicioMira = performance.now()
   let mira: Vetor | null = null
   if (opcoesBolas !== null && brancaAtual !== null) {
     mira =
@@ -69,6 +134,9 @@ escopo.onmessage = (evento: MessageEvent<PedidoPipeline>) => {
     mesaParada,
     diferenca: detector.ultimaDiferenca,
     ms: performance.now() - inicio,
+    msLeitura: fimLeitura - inicio,
+    msBolas,
+    msMira: performance.now() - inicioMira,
     bolas,
     branca,
     mira,
