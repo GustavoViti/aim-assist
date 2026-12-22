@@ -35,7 +35,14 @@ const LIMITES = {
   /** Falhas seguidas toleradas no traco (JPEG, numero de outra bola por baixo etc.), em raios. */
   falhaMaxima: 0.18,
   /** Trecho visivel mais curto que isso, em raios, nao da direcao confiavel. */
-  comprimentoMinimo: 1.2,
+  comprimentoMinimo: 1.5,
+  /**
+   * Trecho de ajuste mais curto que isso (em raios) usa a reta ancorada no centro da branca. Medido
+   * na captura do AirPlay: com ~2 raios de guia, a reta livre chegou a errar 2 graus.
+   */
+  trechoLivre: 5,
+  /** Quanto a reta ancorada pode se ajustar pior que a livre (residuo, em pixels) e ainda valer. */
+  folgaResiduo: 0.1,
   /** Meia largura da faixa usada no ajuste fino, em raios. */
   meiaFaixa: 0.27,
   /** O fim do traco (bola-fantasma, deflexoes) fica fora do ajuste, em raios. */
@@ -46,12 +53,23 @@ const LIMITES = {
    */
   contornoDe: 0.09,
   contornoAte: 0.36,
+  /** Onde medir o feltro de referencia do contorno, em raios a partir do centro da guia. */
+  fundo: 0.6,
+  /** Contorno: canal maximo ate isso sempre vale (medido ~70 na gravacao do iPhone)... */
+  contornoAbsoluto: 100,
+  /** ...ou ate esta fracao do feltro ao lado (medido 0,56 a 0,68 na captura do AirPlay). */
+  contornoRelativo: 0.75,
+  /** No ajuste fino, so contam pixels ate isto abaixo do mais claro do traco (o miolo da guia). */
+  faixaMiolo: 45,
+  /** Pico de claridade minimo para o traco valer num ponto do ajuste. */
+  picoMinimo: 150,
   /** Passo da votacao, em graus. */
   passoGraus: 0.5,
 } as const
 
 /** Limites convertidos para pixels da imagem analisada. */
 interface Escala {
+  readonly fundo: number
   readonly falhaMaxima: number
   readonly meiaFaixa: number
   readonly contornoDe: number
@@ -59,11 +77,13 @@ interface Escala {
 }
 
 function escalaPara(raio: number): Escala {
+  const contornoAte = Math.max(4, raio * LIMITES.contornoAte)
   return {
+    fundo: Math.max(contornoAte + 2, raio * LIMITES.fundo),
     falhaMaxima: Math.max(2, Math.round(raio * LIMITES.falhaMaxima)),
     meiaFaixa: Math.max(3, raio * LIMITES.meiaFaixa),
     contornoDe: Math.max(1, raio * LIMITES.contornoDe),
-    contornoAte: Math.max(4, raio * LIMITES.contornoAte),
+    contornoAte,
   }
 }
 
@@ -76,22 +96,24 @@ function eGuia(dados: Uint8ClampedArray | Uint8Array, i: number): boolean {
   return min >= 170 && Math.max(r, g, b) - min <= 50
 }
 
-/** Quanto do pixel e "branco de guia", de 0 a 1, para o ajuste fino ponderado. */
-function brancura(dados: Uint8ClampedArray | Uint8Array, i: number): number {
+/** Claridade sem cor (o menor canal), ou 0 para pixel colorido: o miolo da guia e branco. */
+function claridade(dados: Uint8ClampedArray | Uint8Array, i: number): number {
   const r = dados[i] ?? 0
   const g = dados[i + 1] ?? 0
   const b = dados[i + 2] ?? 0
   const min = Math.min(r, g, b)
-  if (Math.max(r, g, b) - min > 70) return 0
-  return Math.min(1, Math.max(0, (min - 130) / 100))
+  return Math.max(r, g, b) - min > 70 ? 0 : min
 }
 
-/** Contorno da guia: mais escuro que qualquer parte do feltro (o feltro mais escuro passa de 120). */
-function eContorno(dados: Uint8ClampedArray | Uint8Array, i: number): boolean {
-  return Math.max(dados[i] ?? 255, dados[i + 1] ?? 255, dados[i + 2] ?? 255) <= 100
+function brilho(dados: Uint8ClampedArray | Uint8Array, i: number): number {
+  return Math.max(dados[i] ?? 255, dados[i + 1] ?? 255, dados[i + 2] ?? 255)
 }
 
-/** Ha contorno escuro na perpendicular, de um lado (sinal +1) ou do outro (-1)? */
+/**
+ * Ha contorno escuro na perpendicular, de um lado (sinal +1) ou do outro (-1)? Escuro e relativo ao
+ * feltro logo depois: na captura do AirPlay, com menos resolucao, o contorno preto chega borrado
+ * (canal maximo ~120 com o feltro em ~215), mas continua bem mais escuro que o feltro.
+ */
 function temContorno(
   img: ImagemRGBA,
   x: number,
@@ -102,13 +124,18 @@ function temContorno(
   escala: Escala,
 ): boolean {
   const { largura, altura, dados } = img
-  for (let s = escala.contornoDe; s <= escala.contornoAte; s += 0.5) {
+  const brilhoEm = (s: number): number => {
     const xs = Math.round(x + px * s * sinal)
     const ys = Math.round(y + py * s * sinal)
-    if (xs < 0 || ys < 0 || xs >= largura || ys >= altura) continue
-    if (eContorno(dados, (ys * largura + xs) * 4)) return true
+    if (xs < 0 || ys < 0 || xs >= largura || ys >= altura) return 255
+    return brilho(dados, (ys * largura + xs) * 4)
   }
-  return false
+  let escuro = 255
+  for (let s = escala.contornoDe; s <= escala.contornoAte; s += 0.5) {
+    escuro = Math.min(escuro, brilhoEm(s))
+  }
+  if (escuro <= LIMITES.contornoAbsoluto) return true
+  return escuro <= brilhoEm(escala.fundo) * LIMITES.contornoRelativo
 }
 
 /** Trecho continuo da guia num angulo, em distancias a partir do centro da branca. */
@@ -154,7 +181,11 @@ function comprimentoNoAngulo(
       // Antes do primeiro ponto valido: a mao da bola na mao pode cobrir o comeco da guia.
       if (d > inicio + folga) break
     } else if (++falhas > escala.falhaMaxima) {
-      break
+      // Um pedaco da mao pode parecer guia; se o traco quebra ainda na zona da mao, recomeca.
+      if (d > inicio + folga) break
+      primeiro = -1
+      ultimo = -1
+      falhas = 0
     }
   }
   return primeiro < 0 ? { de: 0, ate: -1 } : { de: primeiro, ate: ultimo }
@@ -171,6 +202,7 @@ function ajusta(
   de: number,
   ate: number,
   meiaFaixa: number,
+  ancorada: boolean,
 ): { angulo: number; residuo: number } | null {
   const { largura, altura, dados } = img
   const ux = Math.cos(angulo)
@@ -180,8 +212,8 @@ function ajusta(
   const ts: number[] = []
   const ss: number[] = []
   for (let t = de; t <= ate; t++) {
-    let soma = 0
-    let peso = 0
+    const amostras: [number, number][] = []
+    let pico = 0
     for (let s = -meiaFaixa; s <= meiaFaixa; s += 0.5) {
       // Amostragem bilinear para o centro sair com precisao de subpixel.
       const x = origem.x + ux * t + px * s - 0.5
@@ -195,15 +227,26 @@ function ajusta(
       const i10 = i00 + 4
       const i01 = i00 + largura * 4
       const i11 = i01 + 4
-      const w =
-        brancura(dados, i00) * (1 - fx) * (1 - fy) +
-        brancura(dados, i10) * fx * (1 - fy) +
-        brancura(dados, i01) * (1 - fx) * fy +
-        brancura(dados, i11) * fx * fy
+      const v =
+        claridade(dados, i00) * (1 - fx) * (1 - fy) +
+        claridade(dados, i10) * fx * (1 - fy) +
+        claridade(dados, i01) * (1 - fx) * fy +
+        claridade(dados, i11) * fx * fy
+      amostras.push([s, v])
+      pico = Math.max(pico, v)
+    }
+    if (pico < LIMITES.picoMinimo) continue
+    // So o miolo conta: com o feltro claro (captura borrada), pesar tudo puxava a reta para o
+    // angulo grosseiro da votacao.
+    let soma = 0
+    let peso = 0
+    for (const [s, v] of amostras) {
+      const w = v - (pico - LIMITES.faixaMiolo)
+      if (w <= 0) continue
       soma += w * s
       peso += w
     }
-    if (peso < 0.8) continue
+    if (peso <= 0) continue
     ts.push(t)
     ss.push(soma / peso)
   }
@@ -225,8 +268,20 @@ function ajusta(
     sts += (ts[i] - mt) * (ss[i] - ms)
   }
   if (stt === 0) return null
-  const b = sts / stt
-  const a = ms - b * mt
+  let b = sts / stt
+  let a = ms - b * mt
+  if (ancorada) {
+    // Reta forcada a passar pelo centro da branca (s = 0 em t = 0): com pouco traco visivel, a
+    // inclinacao livre erra graus; o centro da bola da um ponto firme a ~1 raio do traco.
+    let tt = 0
+    let tsAcum = 0
+    for (let i = 0; i < n; i++) {
+      tt += ts[i] * ts[i]
+      tsAcum += ts[i] * ss[i]
+    }
+    b = tsAcum / tt
+    a = 0
+  }
   let residuo = 0
   for (let i = 0; i < n; i++) residuo += Math.abs(ss[i] - (a + b * ts[i]))
   return { angulo: angulo + Math.atan(b), residuo: residuo / n }
@@ -284,13 +339,23 @@ export function detectaMira(img: ImagemRGBA, branca: Vetor, opcoes: OpcoesMira):
 
   const { de, ate: fimTrecho } = trechos[melhor]
   const ate = Math.max(de + 3, fimTrecho - raio * LIMITES.margemFim)
-  let residuo = Infinity
-  for (let iteracao = 0; iteracao < 2; iteracao++) {
-    const ajuste = ajusta(img, branca, angulo, de, ate, escala.meiaFaixa)
-    if (!ajuste) return null
-    angulo = ajuste.angulo
-    residuo = ajuste.residuo
+  const refina = (ancorada: boolean): { angulo: number; residuo: number } | null => {
+    let resultado: { angulo: number; residuo: number } | null = { angulo, residuo: Infinity }
+    for (let iteracao = 0; iteracao < 2 && resultado; iteracao++) {
+      resultado = ajusta(img, branca, resultado.angulo, de, ate, escala.meiaFaixa, ancorada)
+    }
+    return resultado
   }
+  let ajuste = refina(false)
+  if (!ajuste) return null
+  // Trecho curto: a reta ancorada no centro da branca costuma acertar mais. Mas se o centro
+  // estiver deslocado (mao da bola na mao por cima), ela se ajusta pior ao traco e fica de fora.
+  if (ate - de < raio * LIMITES.trechoLivre) {
+    const ancorada = refina(true)
+    if (ancorada && ancorada.residuo <= ajuste.residuo + LIMITES.folgaResiduo) ajuste = ancorada
+  }
+  angulo = ajuste.angulo
+  const residuo = ajuste.residuo
 
   return {
     direcao: { x: Math.cos(angulo), y: Math.sin(angulo) },

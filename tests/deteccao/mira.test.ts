@@ -5,6 +5,7 @@ import { validaCalibracao } from '../../src/nucleo/calibracao'
 import { prepararAnalise } from '../../src/nucleo/deteccao/analise'
 import { detectaBolas } from '../../src/nucleo/deteccao/bolas'
 import { detectaMira } from '../../src/nucleo/deteccao/mira'
+import { achaTelaDoJogo, calibracaoNaTela, TELA_TREINO } from '../../src/nucleo/deteccao/telaDoJogo'
 import type { ImagemRGBA } from '../../src/nucleo/imagem/imagem'
 import { lerImagem } from '../../tools/imagens'
 
@@ -118,5 +119,40 @@ describe('leitura da mira em mesa sintetica', () => {
       }
     }
     expect(detectaMira(img, { x: 120, y: 120 }, { raio: 11 })).toBeNull()
+  })
+})
+
+describe('leitura da mira na captura do AirPlay (LonelyScreen)', () => {
+  /*
+   * Frame da janela do receptor gravado no teste real (22/12/2026): imagem borrada, bola com raio
+   * de ~10 px, contorno da guia cinza (~120) sobre feltro claro (~210), branca colada na tabela.
+   * A versao anterior nao via a guia aqui. Angulo conferido no olho (reta sobre o miolo da guia e
+   * pelo centro da bola-fantasma).
+   */
+  it('le a guia com a calibracao automatica', () => {
+    const janela = lerImagem(
+      join(__dirname, '..', 'fixtures', 'airplay', 'janela-branca-na-tabela.jpg'),
+    )
+    const tela = achaTelaDoJogo(janela, TELA_TREINO.proporcao)
+    expect(tela).not.toBeNull()
+    if (!tela) return
+    const cal = calibracaoNaTela(
+      TELA_TREINO.calibracao,
+      tela,
+      janela.largura,
+      janela.altura,
+      'auto',
+    )
+    const analise = prepararAnalise(janela, cal)
+    const bolas = detectaBolas(analise.imagem, analise.opcoesBolas)
+    const branca = bolas.branca === null ? null : bolas.bolas[bolas.branca]
+    expect(branca).toBeDefined()
+    const mira = branca
+      ? detectaMira(analise.imagem, branca.centro, { raio: analise.opcoesBolas.raio })
+      : null
+    expect(mira).not.toBeNull()
+    expect(
+      diferencaAngular(graus(mira?.direcao.x ?? 0, mira?.direcao.y ?? 0), 177.24),
+    ).toBeLessThanOrEqual(0.3)
   })
 })
