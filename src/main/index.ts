@@ -26,8 +26,9 @@ protocol.registerSchemesAsPrivileged([
 ])
 
 let janelaPrincipal: BrowserWindow | null = null
-let fontesListadas = new Set<string>()
-let fonteEscolhida: string | null = null
+/** Janelas da ultima listagem: id -> nome. So uma janela listada pode ser escolhida. */
+let fontesListadas = new Map<string, string>()
+let fonteEscolhida: { id: string; nome: string } | null = null
 
 function origemConfiavel(evento: IpcMainInvokeEvent): boolean {
   const url = evento.senderFrame?.url ?? ''
@@ -66,7 +67,7 @@ function registrarIpc(): void {
         types: ['window'],
         thumbnailSize: { width: 0, height: 0 },
       })
-      fontesListadas = new Set(fontes.map((f) => f.id))
+      fontesListadas = new Map(fontes.map((f) => [f.id, f.name]))
       return fontes.filter((f) => f.name.trim() !== '').map((f) => ({ id: f.id, nome: f.name }))
     }),
   )
@@ -74,8 +75,9 @@ function registrarIpc(): void {
   ipcMain.handle(
     CANAIS.escolherJanela,
     protegido((id: unknown) => {
-      if (typeof id !== 'string' || !fontesListadas.has(id)) throw new Error('Janela desconhecida')
-      fonteEscolhida = id
+      const nome = typeof id === 'string' ? fontesListadas.get(id) : undefined
+      if (typeof id !== 'string' || nome === undefined) throw new Error('Janela desconhecida')
+      fonteEscolhida = { id, nome }
     }),
   )
 
@@ -97,16 +99,26 @@ function configurarSessao(): void {
   const s = session.defaultSession
 
   // Captura de tela: so a janela que o usuario escolheu na lista, nunca a tela inteira.
-  s.setDisplayMediaRequestHandler((_pedido, responder) => {
-    const id = fonteEscolhida
-    if (id === null) {
+  s.setDisplayMediaRequestHandler((_pedido, responderUmaVez) => {
+    // O callback so pode ser chamado uma vez: responder({}) dentro do then e de novo no catch
+    // derrubava a captura com "One-time callback was called more than once".
+    let respondido = false
+    const responder = (resposta: Parameters<typeof responderUmaVez>[0]): void => {
+      if (respondido) return
+      respondido = true
+      responderUmaVez(resposta)
+    }
+    const escolhida = fonteEscolhida
+    if (escolhida === null) {
       responder({})
       return
     }
     desktopCapturer
       .getSources({ types: ['window'], thumbnailSize: { width: 0, height: 0 } })
       .then((fontes) => {
-        const fonte = fontes.find((f) => f.id === id)
+        // Se o receptor foi reaberto, o id muda: procura pelo mesmo nome de janela.
+        const fonte =
+          fontes.find((f) => f.id === escolhida.id) ?? fontes.find((f) => f.name === escolhida.nome)
         responder(fonte ? { video: fonte } : {})
       })
       .catch(() => responder({}))

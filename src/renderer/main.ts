@@ -92,7 +92,7 @@ const pipeline = new ClientePipeline((resultado) => {
 
 // ---------- Fonte ----------
 
-async function trocarFonte(abrir: () => Promise<FonteDeQuadros>): Promise<void> {
+async function trocarFonte(abrir: () => Promise<FonteDeQuadros>): Promise<boolean> {
   try {
     const nova = await abrir()
     estado.fonte?.fechar()
@@ -101,9 +101,11 @@ async function trocarFonte(abrir: () => Promise<FonteDeQuadros>): Promise<void> 
     estado.mira = null
     estabilizador.reinicia()
     mostrar(vazio, false)
+    return true
   } catch (erro) {
     console.error(erro)
-    statusMesa.textContent = 'Falha ao abrir a fonte'
+    avisar('Nao consegui abrir: clique em Atualizar e escolha a janela de novo')
+    return false
   }
 }
 
@@ -130,8 +132,8 @@ elemento('btn-usar-janela', HTMLButtonElement).addEventListener('click', () => {
   const id = listaJanelas.value
   const nome = listaJanelas.selectedOptions[0]?.text ?? 'Janela'
   if (id === '') return
-  void trocarFonte(() => abrirJanela(id, nome, containerFontes)).then(() => {
-    estado.autoAte = performance.now() + JANELA_AUTO_MS
+  void trocarFonte(() => abrirJanela(id, nome, containerFontes)).then((ok) => {
+    if (ok) estado.autoAte = performance.now() + JANELA_AUTO_MS
   })
 })
 
