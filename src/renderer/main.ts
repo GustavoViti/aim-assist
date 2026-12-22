@@ -17,11 +17,15 @@ import {
 } from './desenho/desenho'
 import { parametrosAnalise } from '../nucleo/deteccao/analise'
 import { EstabilizadorMira } from '../nucleo/deteccao/estabilizaMira'
+import { achaTelaDoJogo, calibracaoNaTela, TELA_TREINO } from '../nucleo/deteccao/telaDoJogo'
 import { ClientePipeline, type Deteccao } from './pipeline/cliente'
 import { pontoNoFrame } from './tela/coordenadas'
 import { elemento, mostrar } from './tela/dom'
 
 const CHAVE_ULTIMA_CALIBRACAO = 'mira.ultimaCalibracao'
+const NOME_CALIBRACAO_AUTO = 'auto'
+/** Depois de capturar uma janela, tenta calibrar sozinho por este tempo (a imagem demora a vir). */
+const JANELA_AUTO_MS = 8000
 
 const tela = elemento('tela', HTMLCanvasElement)
 const vazio = elemento('vazio', HTMLParagraphElement)
@@ -62,6 +66,15 @@ const estado = {
   mesaParada: false,
   msWorker: 0,
   msPipeline: 0,
+  /** Ate quando tentar a calibracao automatica a cada quadro (0 = nao tentar). */
+  autoAte: 0,
+  proximaTentativaAuto: 0,
+  /** Mensagem temporaria no selo de status. */
+  aviso: null as { texto: string; ate: number } | null,
+}
+
+function avisar(texto: string): void {
+  estado.aviso = { texto, ate: performance.now() + 4000 }
 }
 
 const estabilizador = new EstabilizadorMira(CONFIG.mira)
@@ -116,7 +129,10 @@ elemento('btn-atualizar-janelas', HTMLButtonElement).addEventListener('click', (
 elemento('btn-usar-janela', HTMLButtonElement).addEventListener('click', () => {
   const id = listaJanelas.value
   const nome = listaJanelas.selectedOptions[0]?.text ?? 'Janela'
-  if (id !== '') void trocarFonte(() => abrirJanela(id, nome, containerFontes))
+  if (id === '') return
+  void trocarFonte(() => abrirJanela(id, nome, containerFontes)).then(() => {
+    estado.autoAte = performance.now() + JANELA_AUTO_MS
+  })
 })
 
 // ---------- Calibracao ----------
@@ -185,6 +201,43 @@ async function salvarCalibracao(): Promise<void> {
   await atualizarCalibracoes(nome)
 }
 
+/**
+ * Acha a tela do jogo no quadro atual e encaixa nela a calibracao do modo treino. Le os pixels do
+ * canvas logo depois de desenhar o video (antes de qualquer desenho por cima).
+ */
+async function calibrarAutomatico(silencioso: boolean): Promise<boolean> {
+  const fonte = estado.fonte
+  if (!fonte?.pronta()) return false
+  const largura = fonte.largura()
+  const altura = fonte.altura()
+  if (tela.width !== largura || tela.height !== altura) {
+    tela.width = largura
+    tela.height = altura
+  }
+  ctx.drawImage(fonte.elemento, 0, 0, largura, altura)
+  const { data } = ctx.getImageData(0, 0, largura, altura)
+  const telaJogo = achaTelaDoJogo({ largura, altura, dados: data }, TELA_TREINO.proporcao)
+  if (!telaJogo) {
+    if (!silencioso) avisar('Nao achei a tela do jogo: abra o modo treino e tente de novo (A)')
+    return false
+  }
+  const calibracao = calibracaoNaTela(
+    TELA_TREINO.calibracao,
+    telaJogo,
+    largura,
+    altura,
+    NOME_CALIBRACAO_AUTO,
+  )
+  await window.api.salvarCalibracao(calibracao)
+  await atualizarCalibracoes(NOME_CALIBRACAO_AUTO)
+  avisar('Calibrado automaticamente')
+  return true
+}
+
+elemento('btn-calibrar-auto', HTMLButtonElement).addEventListener('click', () => {
+  estado.autoAte = 0
+  void calibrarAutomatico(false)
+})
 btnCalibrar.addEventListener('click', iniciarCalibracao)
 elemento('btn-salvar-calibracao', HTMLButtonElement).addEventListener('click', () => {
   void salvarCalibracao()
@@ -226,6 +279,11 @@ window.addEventListener('keydown', (evento) => {
     case 'b':
     case 'B':
       if (estado.calibracao) estado.modo = 'posicionandoBranca'
+      break
+    case 'a':
+    case 'A':
+      estado.autoAte = 0
+      void calibrarAutomatico(false)
       break
     case 'c':
     case 'C':
@@ -293,7 +351,8 @@ function atualizarStatus(agora: number): void {
             : mirando
               ? 'Mirando'
               : 'Mesa em movimento'
-  statusMesa.textContent = texto
+  const aviso = estado.aviso && agora < estado.aviso.ate ? estado.aviso.texto : null
+  statusMesa.textContent = aviso ?? texto
   const calma = estado.mesaParada || mirando
   statusMesa.classList.toggle('parada', calma && estado.calibracao !== null)
   statusMesa.classList.toggle('movendo', !calma && estado.calibracao !== null)
@@ -344,6 +403,18 @@ function quadro(agora: number): void {
     tela.height = altura
   }
   ctx.drawImage(fonte.elemento, 0, 0, largura, altura)
+
+  if (estado.autoAte > 0 && estado.modo === 'normal' && agora >= estado.proximaTentativaAuto) {
+    if (agora > estado.autoAte) {
+      estado.autoAte = 0
+      avisar('Nao achei a tela do jogo: abra o modo treino e aperte A')
+    } else {
+      estado.proximaTentativaAuto = agora + 500
+      void calibrarAutomatico(true).then((ok) => {
+        if (ok) estado.autoAte = 0
+      })
+    }
+  }
 
   const mesa = estado.calibracao ? mesaEmPixels(estado.calibracao, largura, altura) : null
   const parametros = estado.calibracao
