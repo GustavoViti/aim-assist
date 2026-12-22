@@ -68,6 +68,8 @@ function dims(r: { largura: number; altura: number }): { largura: number; altura
 }
 
 let ultimoTamanho = ''
+/** A guia apareceu no quadro anterior: o jogador esta mirando e as bolas estao paradas. */
+let mirando = false
 
 escopo.onmessage = (evento: MessageEvent<PedidoPipeline>) => {
   const inicio = performance.now()
@@ -100,6 +102,7 @@ function analisa(
     detector.reinicia()
     ultimaDeteccao = 0
     brancaAtual = null
+    mirando = false
   }
   const fimLeitura = performance.now()
   const mesaParada = detector.atualiza(paraCinza(pixels, largura * altura))
@@ -108,16 +111,23 @@ function analisa(
   let branca: number | null = null
   const agora = performance.now()
   let msBolas = 0
-  if (opcoesBolas !== null && mesaParada && agora - ultimaDeteccao >= INTERVALO_DETECCAO_MS) {
+  // Mirando, a imagem muda (guia e taco) mas as bolas nao: a deteccao continua sendo refeita. Sem
+  // isso ficava valendo a deteccao de quando as bolas ainda rolavam devagar, e a previsao
+  // atravessava bolas que ja estavam em outro lugar (teste4).
+  const podeDetectar = mesaParada || mirando
+  if (opcoesBolas !== null && podeDetectar && agora - ultimaDeteccao >= INTERVALO_DETECCAO_MS) {
     const resultado = detectaBolas({ largura, altura, dados: pixels }, opcoesBolas)
-    bolas = resultado.bolas.map((b) => b.centro)
-    branca = resultado.branca
-    brancaAtual = branca === null ? null : (resultado.bolas[branca]?.centro ?? null)
     ultimaDeteccao = agora
     msBolas = performance.now() - agora
+    // Mirando, o taco pode cobrir a branca: sem ela, fica a deteccao anterior.
+    if (mesaParada || resultado.branca !== null) {
+      bolas = resultado.bolas.map((b) => b.centro)
+      branca = resultado.branca
+      brancaAtual = branca === null ? null : (resultado.bolas[branca]?.centro ?? null)
+    }
   }
-  // Com movimento, a deteccao e refeita assim que a mesa parar.
-  if (!mesaParada) ultimaDeteccao = 0
+  // Tacada (movimento sem guia): a deteccao e refeita assim que a mesa parar.
+  if (!podeDetectar) ultimaDeteccao = 0
 
   const inicioMira = performance.now()
   let mira: Vetor | null = null
@@ -129,6 +139,7 @@ function analisa(
   // Girar a mira tambem mexe na imagem (guia e efeito do taco), mas a guia continua saindo da
   // branca. Movimento sem guia e que significa tacada: ai a branca vai para outro lugar.
   if (!mesaParada && mira === null) brancaAtual = null
+  mirando = mira !== null
 
   const resposta: ResultadoPipeline = {
     mesaParada,

@@ -61,6 +61,8 @@ const estado = {
   /** De onde veio a direcao desenhada no ultimo quadro (para o status). */
   origemMira: null as 'guia' | 'mouse' | null,
   mouse: null as Vetor | null,
+  /** Quando o mouse se mexeu pela ultima vez (performance.now). */
+  mouseEm: 0,
   tabelas: CONFIG.tabelasPadrao as number,
   debug: false,
   mesaParada: false,
@@ -255,6 +257,7 @@ elemento('btn-cancelar-calibracao', HTMLButtonElement).addEventListener('click',
 
 tela.addEventListener('mousemove', (evento) => {
   estado.mouse = pontoNoFrame(tela, evento.clientX, evento.clientY)
+  estado.mouseEm = performance.now()
 })
 tela.addEventListener('mouseleave', () => {
   estado.mouse = null
@@ -368,13 +371,20 @@ function atualizarStatus(agora: number): void {
   btnCalibrar.classList.toggle('ativo', estado.modo === 'calibrando')
 }
 
-/** Direcao da mira: a guia do jogo quando ela aparece; senao, o mouse (util com gravacoes). */
+/**
+ * Mouse parado nao e mira: ao vivo o jogo e no celular e o ponteiro esquecido em cima da mesa
+ * desenhava uma linha sem sentido sempre que a guia sumia (teste4).
+ */
+const MOUSE_ATIVO_MS = 2000
+
+/** Direcao da mira: a guia do jogo quando ela aparece; senao, o mouse se ele estiver em uso. */
 function direcaoDaMira(branca: Vetor, mesa: MesaEmPixels): Vetor | null {
   if (estado.mira) {
     estado.origemMira = 'guia'
     return estado.mira
   }
-  const direcao = estado.mouse ? subtrai(estado.mouse, branca) : null
+  const mouseAtivo = performance.now() - estado.mouseEm < MOUSE_ATIVO_MS
+  const direcao = estado.mouse && mouseAtivo ? subtrai(estado.mouse, branca) : null
   if (direcao && comprimento(direcao) >= mesa.raio) {
     estado.origemMira = 'mouse'
     return direcao
