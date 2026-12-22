@@ -48,8 +48,10 @@ export interface ResultadoPipeline {
   readonly bolas: readonly Vetor[] | null
   /** Indice da branca em `bolas`. */
   readonly branca: number | null
-  /** Direcao lida na guia do jogo (unitaria), ou null sem guia. Roda em todo quadro. */
+  /** Direcao da mira (unitaria), ou null. Roda em todo quadro. */
   readonly mira: Vetor | null
+  /** De onde veio a mira: a guia do jogo ou, sem ela, o taco atras da branca. */
+  readonly origemMira: 'guia' | 'taco' | null
 }
 
 /** O worker responde isto quando nao conseguiu ler o quadro (o cliente volta para o bitmap). */

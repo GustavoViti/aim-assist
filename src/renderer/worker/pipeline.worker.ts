@@ -2,6 +2,7 @@ import { CONFIG } from '../../nucleo/config'
 import { detectaBolas } from '../../nucleo/deteccao/bolas'
 import { DetectorMesaParada } from '../../nucleo/deteccao/estadoMesa'
 import { detectaMira } from '../../nucleo/deteccao/mira'
+import { ConfirmaTaco, detectaTaco } from '../../nucleo/deteccao/taco'
 import type { Vetor } from '../../nucleo/fisica/geometria'
 import { paraCinza } from '../../nucleo/imagem/cinza'
 import type { FalhaPipeline, PedidoPipeline, ResultadoPipeline } from '../pipeline/mensagens'
@@ -19,6 +20,7 @@ let ultimaDeteccao = 0
 const INTERVALO_DETECCAO_MS = 500
 /** Branca da ultima deteccao, na imagem analisada: a guia e procurada em volta dela. */
 let brancaAtual: Vetor | null = null
+const confirmaTaco = new ConfirmaTaco()
 
 /** Copia os pixels do bitmap (ja reduzido pela GPU) por um canvas. */
 function lerBitmap(
@@ -131,15 +133,26 @@ function analisa(
 
   const inicioMira = performance.now()
   let mira: Vetor | null = null
+  let origemMira: ResultadoPipeline['origemMira'] = null
+  let tacoVisto = false
   if (opcoesBolas !== null && brancaAtual !== null) {
-    mira =
-      detectaMira({ largura, altura, dados: pixels }, brancaAtual, { raio: opcoesBolas.raio })
-        ?.direcao ?? null
+    const imagem = { largura, altura, dados: pixels }
+    mira = detectaMira(imagem, brancaAtual, { raio: opcoesBolas.raio })?.direcao ?? null
+    if (mira) {
+      origemMira = 'guia'
+      confirmaTaco.reinicia()
+    } else {
+      // Branca encostada numa bola ou na tabela: a guia e curta demais, mas o taco aparece.
+      const taco = detectaTaco(imagem, brancaAtual, { raio: opcoesBolas.raio })
+      tacoVisto = taco !== null
+      mira = confirmaTaco.atualiza(taco?.direcao ?? null)
+      if (mira) origemMira = 'taco'
+    }
   }
-  // Girar a mira tambem mexe na imagem (guia e efeito do taco), mas a guia continua saindo da
-  // branca. Movimento sem guia e que significa tacada: ai a branca vai para outro lugar.
-  if (!mesaParada && mira === null) brancaAtual = null
-  mirando = mira !== null
+  // Girar a mira tambem mexe na imagem (guia e taco), mas a branca fica no lugar. Movimento sem
+  // guia nem taco e que significa tacada: ai a branca vai para outro lugar.
+  if (!mesaParada && mira === null && !tacoVisto) brancaAtual = null
+  mirando = mira !== null || tacoVisto
 
   const resposta: ResultadoPipeline = {
     mesaParada,
@@ -151,6 +164,7 @@ function analisa(
     bolas,
     branca,
     mira,
+    origemMira,
   }
   escopo.postMessage(resposta)
 }

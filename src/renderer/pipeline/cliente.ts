@@ -25,6 +25,7 @@ export interface ResultadoAnalise {
   readonly deteccao: Deteccao | null
   /** Direcao lida na guia do jogo; a escala da analise e uniforme, entao vale igual no frame. */
   readonly mira: Vetor | null
+  readonly origemMira: 'guia' | 'taco' | null
 }
 
 /**
@@ -65,6 +66,7 @@ export class ClientePipeline {
         msTotal: performance.now() - this.inicioPedido,
         deteccao,
         mira: r.mira,
+        origemMira: r.origemMira,
       })
     }
     this.worker.onerror = (evento) => {

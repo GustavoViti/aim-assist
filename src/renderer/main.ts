@@ -18,6 +18,7 @@ import {
 import { parametrosAnalise } from '../nucleo/deteccao/analise'
 import { EstabilizadorMira } from '../nucleo/deteccao/estabilizaMira'
 import { achaTelaDoJogo, calibracaoNaTela, TELA_TREINO } from '../nucleo/deteccao/telaDoJogo'
+import { GravadorCaptura, salvarArquivo } from './captura/gravacao'
 import { ClientePipeline, type Deteccao } from './pipeline/cliente'
 import { pontoNoFrame } from './tela/coordenadas'
 import { elemento, mostrar } from './tela/dom'
@@ -59,7 +60,9 @@ const estado = {
   /** Direcao lida na guia do jogo, ja estabilizada. Sem guia, a mira segue o mouse. */
   mira: null as Vetor | null,
   /** De onde veio a direcao desenhada no ultimo quadro (para o status). */
-  origemMira: null as 'guia' | 'mouse' | null,
+  origemMira: null as 'guia' | 'taco' | 'mouse' | null,
+  /** De onde veio a ultima mira lida no worker (guia ou taco). */
+  origemLida: null as 'guia' | 'taco' | null,
   mouse: null as Vetor | null,
   /** Quando o mouse se mexeu pela ultima vez (performance.now). */
   mouseEm: 0,
@@ -81,9 +84,39 @@ function avisar(texto: string): void {
 }
 
 const estabilizador = new EstabilizadorMira(CONFIG.mira)
+const gravador = new GravadorCaptura()
+
+/** G: grava a captura crua (sem o desenho do app), para medir a leitura da mira depois. */
+async function alternarGravacao(): Promise<void> {
+  if (gravador.gravando) {
+    const video = await gravador.parar()
+    if (!video) {
+      avisar('Gravacao vazia')
+      return
+    }
+    const agora = new Date()
+    const dois = (n: number): string => String(n).padStart(2, '0')
+    const carimbo = `${agora.getFullYear()}${dois(agora.getMonth() + 1)}${dois(agora.getDate())}-${dois(agora.getHours())}${dois(agora.getMinutes())}${dois(agora.getSeconds())}`
+    salvarArquivo(video, `captura-${carimbo}.webm`)
+    avisar('Gravacao parada: escolha onde salvar')
+    return
+  }
+  const elementoFonte = estado.fonte?.elemento
+  const stream =
+    elementoFonte instanceof HTMLVideoElement && elementoFonte.srcObject instanceof MediaStream
+      ? elementoFonte.srcObject
+      : null
+  if (!stream) {
+    avisar('Gravar (G) so funciona capturando a janela do AirPlay')
+    return
+  }
+  gravador.iniciar(stream)
+  avisar('Gravando a captura crua: aperte G para parar')
+}
 
 const pipeline = new ClientePipeline((resultado) => {
   estado.mira = estabilizador.atualiza(resultado.mira, performance.now())
+  if (resultado.origemMira) estado.origemLida = resultado.origemMira
   estado.mesaParada = resultado.mesaParada
   estado.msWorker = resultado.msWorker
   estado.tempos = resultado.tempos
@@ -99,6 +132,8 @@ const pipeline = new ClientePipeline((resultado) => {
 async function trocarFonte(abrir: () => Promise<FonteDeQuadros>): Promise<boolean> {
   try {
     const nova = await abrir()
+    // A gravacao e da fonte antiga: salva antes de fechar o stream dela.
+    if (gravador.gravando) await alternarGravacao()
     estado.fonte?.fechar()
     estado.fonte = nova
     estado.branca = null
@@ -303,6 +338,10 @@ window.addEventListener('keydown', (evento) => {
     case 'D':
       estado.debug = !estado.debug
       break
+    case 'g':
+    case 'G':
+      void alternarGravacao()
+      break
     case 'Backspace':
       if (estado.modo === 'calibrando') {
         estado.assistente?.desfazer()
@@ -336,20 +375,22 @@ function atualizarStatus(agora: number): void {
   if (agora - inicioSegundo >= 1000) {
     const resolucao = estado.fonte ? `${estado.fonte.largura()}x${estado.fonte.altura()} | ` : ''
     const t = estado.tempos
-    statusFps.textContent = `${resolucao}${quadrosNoSegundo} fps | total ${estado.msPipeline.toFixed(0)} ms (bitmap ${t.bitmap.toFixed(0)}, leitura ${t.leitura.toFixed(0)}, mira ${t.mira.toFixed(0)}, bolas ${t.bolas.toFixed(0)})`
+    statusFps.textContent = `${gravador.gravando ? 'GRAVANDO | ' : ''}${resolucao}${quadrosNoSegundo} fps | total ${estado.msPipeline.toFixed(0)} ms (bitmap ${t.bitmap.toFixed(0)}, leitura ${t.leitura.toFixed(0)}, mira ${t.mira.toFixed(0)}, bolas ${t.bolas.toFixed(0)})`
     quadrosNoSegundo = 0
     inicioSegundo = agora
   }
   const mira =
     estado.origemMira === 'guia'
       ? 'mira do jogo'
-      : estado.origemMira === 'mouse'
-        ? 'mira no mouse'
-        : 'sem mira'
+      : estado.origemMira === 'taco'
+        ? 'mira do taco'
+        : estado.origemMira === 'mouse'
+          ? 'mira no mouse'
+          : 'sem mira'
   statusTabelas.textContent = `${estado.tabelas} ${estado.tabelas === 1 ? 'tabela' : 'tabelas'} | ${mira}`
 
   // Girar a mira mexe na imagem, mas nao e bola rolando.
-  const mirando = estado.origemMira === 'guia'
+  const mirando = estado.origemMira === 'guia' || estado.origemMira === 'taco'
   const texto = !estado.fonte
     ? 'Sem fonte'
     : estado.modo === 'calibrando'
@@ -380,7 +421,7 @@ const MOUSE_ATIVO_MS = 2000
 /** Direcao da mira: a guia do jogo quando ela aparece; senao, o mouse se ele estiver em uso. */
 function direcaoDaMira(branca: Vetor, mesa: MesaEmPixels): Vetor | null {
   if (estado.mira) {
-    estado.origemMira = 'guia'
+    estado.origemMira = estado.origemLida ?? 'guia'
     return estado.mira
   }
   const mouseAtivo = performance.now() - estado.mouseEm < MOUSE_ATIVO_MS
