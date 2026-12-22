@@ -16,6 +16,8 @@ export interface ResultadoAnalise {
   readonly msTotal: number
   /** null quando a deteccao nao rodou neste quadro. */
   readonly deteccao: Deteccao | null
+  /** Direcao lida na guia do jogo; a escala da analise e uniforme, entao vale igual no frame. */
+  readonly mira: Vetor | null
 }
 
 /**
@@ -46,6 +48,7 @@ export class ClientePipeline {
         msWorker: r.ms,
         msTotal: performance.now() - this.inicioPedido,
         deteccao,
+        mira: r.mira,
       })
     }
     this.worker.onerror = (evento) => {

@@ -16,6 +16,7 @@ import {
   desenharPontosCalibracao,
 } from './desenho/desenho'
 import { parametrosAnalise } from '../nucleo/deteccao/analise'
+import { EstabilizadorMira } from '../nucleo/deteccao/estabilizaMira'
 import { ClientePipeline, type Deteccao } from './pipeline/cliente'
 import { pontoNoFrame } from './tela/coordenadas'
 import { elemento, mostrar } from './tela/dom'
@@ -51,6 +52,10 @@ const estado = {
   /** Branca posicionada a mao (tecla B). Tem prioridade sobre a detectada; Esc limpa. */
   branca: null as Vetor | null,
   deteccao: null as Deteccao | null,
+  /** Direcao lida na guia do jogo, ja estabilizada. Sem guia, a mira segue o mouse. */
+  mira: null as Vetor | null,
+  /** De onde veio a direcao desenhada no ultimo quadro (para o status). */
+  origemMira: null as 'guia' | 'mouse' | null,
   mouse: null as Vetor | null,
   tabelas: CONFIG.tabelasPadrao as number,
   debug: false,
@@ -59,13 +64,17 @@ const estado = {
   msPipeline: 0,
 }
 
+const estabilizador = new EstabilizadorMira(CONFIG.mira)
+
 const pipeline = new ClientePipeline((resultado) => {
+  estado.mira = estabilizador.atualiza(resultado.mira, performance.now())
   estado.mesaParada = resultado.mesaParada
   estado.msWorker = resultado.msWorker
   estado.msPipeline = resultado.msTotal
   if (resultado.deteccao) estado.deteccao = resultado.deteccao
-  // Bolas rolando: a deteccao antiga nao vale mais.
-  if (!resultado.mesaParada) estado.deteccao = null
+  // Bolas rolando: a deteccao antiga nao vale mais. Girar a mira tambem conta como movimento,
+  // mas ai a guia continua aparecendo e as bolas estao no mesmo lugar.
+  if (!resultado.mesaParada && resultado.mira === null) estado.deteccao = null
 })
 
 // ---------- Fonte ----------
@@ -76,6 +85,8 @@ async function trocarFonte(abrir: () => Promise<FonteDeQuadros>): Promise<void> 
     estado.fonte?.fechar()
     estado.fonte = nova
     estado.branca = null
+    estado.mira = null
+    estabilizador.reinicia()
     mostrar(vazio, false)
   } catch (erro) {
     console.error(erro)
@@ -259,8 +270,16 @@ function atualizarStatus(agora: number): void {
     quadrosNoSegundo = 0
     inicioSegundo = agora
   }
-  statusTabelas.textContent = `${estado.tabelas} ${estado.tabelas === 1 ? 'tabela' : 'tabelas'}`
+  const mira =
+    estado.origemMira === 'guia'
+      ? 'mira do jogo'
+      : estado.origemMira === 'mouse'
+        ? 'mira no mouse'
+        : 'sem mira'
+  statusTabelas.textContent = `${estado.tabelas} ${estado.tabelas === 1 ? 'tabela' : 'tabelas'} | ${mira}`
 
+  // Girar a mira mexe na imagem, mas nao e bola rolando.
+  const mirando = estado.origemMira === 'guia'
   const texto = !estado.fonte
     ? 'Sem fonte'
     : estado.modo === 'calibrando'
@@ -271,21 +290,37 @@ function atualizarStatus(agora: number): void {
           ? 'Sem calibracao'
           : estado.mesaParada
             ? 'Mesa parada'
-            : 'Mesa em movimento'
+            : mirando
+              ? 'Mirando'
+              : 'Mesa em movimento'
   statusMesa.textContent = texto
-  statusMesa.classList.toggle('parada', estado.mesaParada && estado.calibracao !== null)
-  statusMesa.classList.toggle('movendo', !estado.mesaParada && estado.calibracao !== null)
+  const calma = estado.mesaParada || mirando
+  statusMesa.classList.toggle('parada', calma && estado.calibracao !== null)
+  statusMesa.classList.toggle('movendo', !calma && estado.calibracao !== null)
   btnCalibrar.classList.toggle('ativo', estado.modo === 'calibrando')
 }
 
+/** Direcao da mira: a guia do jogo quando ela aparece; senao, o mouse (util com gravacoes). */
+function direcaoDaMira(branca: Vetor, mesa: MesaEmPixels): Vetor | null {
+  if (estado.mira) {
+    estado.origemMira = 'guia'
+    return estado.mira
+  }
+  const direcao = estado.mouse ? subtrai(estado.mouse, branca) : null
+  if (direcao && comprimento(direcao) >= mesa.raio) {
+    estado.origemMira = 'mouse'
+    return direcao
+  }
+  return null
+}
+
 function desenharPrevisao(mesa: MesaEmPixels): void {
-  const { mouse } = estado
+  estado.origemMira = null
   const branca = estado.branca ?? estado.deteccao?.branca ?? null
-  if (!branca || !mouse || estado.modo !== 'normal') return
-  const direcao = subtrai(mouse, branca)
-  if (comprimento(direcao) < mesa.raio) return
-  // As outras bolas detectadas sao obstaculos. A direcao da mira ainda segue o mouse: ler a
-  // linha-guia do jogo e a F5.
+  if (!branca || estado.modo !== 'normal') return
+  const direcao = direcaoDaMira(branca, mesa)
+  if (!direcao) return
+  // As outras bolas detectadas sao obstaculos.
   const obstaculos = (estado.deteccao?.bolas ?? []).filter(
     (b) => Math.hypot(b.x - branca.x, b.y - branca.y) > mesa.raio,
   )

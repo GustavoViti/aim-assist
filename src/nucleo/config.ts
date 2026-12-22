@@ -11,6 +11,13 @@ export const CONFIG = {
   raioCapturaCanto: 2.2,
   raioCapturaMeio: 1.8,
 
+  mira: {
+    /** Ruido de leitura da guia: medido abaixo de 0,05 grau nas fixtures. */
+    zonaMortaGraus: 0.1,
+    /** Um quadro ou outro sem guia (efeito do taco, aviso do jogo) nao apaga a linha. */
+    seguraMs: 250,
+  },
+
   mesaParada: {
     /** Fator de reducao da ROI antes de comparar frames. */
     escala: 0.125,

@@ -18,4 +18,6 @@ export interface ResultadoPipeline {
   readonly bolas: readonly Vetor[] | null
   /** Indice da branca em `bolas`. */
   readonly branca: number | null
+  /** Direcao lida na guia do jogo (unitaria), ou null sem guia. Roda em todo quadro. */
+  readonly mira: Vetor | null
 }
