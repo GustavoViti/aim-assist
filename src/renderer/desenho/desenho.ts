@@ -22,7 +22,10 @@ function circulo(ctx: CanvasRenderingContext2D, centro: Vetor, raio: number): vo
   ctx.arc(centro.x, centro.y, raio, 0, Math.PI * 2)
 }
 
-/** Cada trecho depois de uma tabela fica mais transparente e tracejado: a confianca cai. */
+/**
+ * Cada trecho depois de uma tabela fica mais transparente e tracejado: a confianca cai. Uma curva no
+ * comeco (trechosCurva) entra como parte do primeiro trecho, cheia.
+ */
 function desenharTrajetoria(
   ctx: CanvasRenderingContext2D,
   trajetoria: Trajetoria,
@@ -30,16 +33,29 @@ function desenharTrajetoria(
   espessura: number,
 ): void {
   const { pontos } = trajetoria
+  const curva = trajetoria.trechosCurva ?? 0
   ctx.save()
   ctx.strokeStyle = cor
   ctx.lineWidth = espessura
   ctx.lineCap = 'round'
-  for (let i = 1; i < pontos.length; i++) {
+  ctx.lineJoin = 'round'
+  const primeiro = pontos[0]
+  if (curva > 0 && primeiro) {
+    ctx.beginPath()
+    ctx.moveTo(primeiro.x, primeiro.y)
+    for (let i = 1; i <= curva + 1 && i < pontos.length; i++) {
+      const p = pontos[i]
+      if (p) ctx.lineTo(p.x, p.y)
+    }
+    ctx.stroke()
+  }
+  for (let i = curva > 0 ? curva + 2 : 1; i < pontos.length; i++) {
     const de = pontos[i - 1]
     const ate = pontos[i]
     if (!de || !ate) continue
-    ctx.globalAlpha = Math.max(0.35, 1 - (i - 1) * 0.25)
-    ctx.setLineDash(i === 1 ? [] : [espessura * 4, espessura * 3])
+    const trecho = i - curva
+    ctx.globalAlpha = Math.max(0.35, 1 - (trecho - 1) * 0.25)
+    ctx.setLineDash(trecho === 1 ? [] : [espessura * 4, espessura * 3])
     ctx.beginPath()
     ctx.moveTo(de.x, de.y)
     ctx.lineTo(ate.x, ate.y)
@@ -79,6 +95,24 @@ export function desenharMira(
   if (resultado.alvo) {
     const cor = resultado.alvo.fim === 'cacapa' ? CORES.alvoEncacapa : CORES.alvo
     desenharTrajetoria(ctx, resultado.alvo, cor, espessura)
+  }
+
+  // Tacada forte: a branca vai mais longe pela tangente antes de curvar. Fica so de referencia.
+  if (resultado.brancaForte) {
+    const de = resultado.brancaForte.pontos[0]
+    const ate = resultado.brancaForte.pontos[1]
+    if (de && ate) {
+      ctx.save()
+      ctx.strokeStyle = CORES.brancaDepois
+      ctx.lineWidth = espessura * 0.5
+      ctx.globalAlpha = 0.3
+      ctx.setLineDash([espessura * 2, espessura * 3])
+      ctx.beginPath()
+      ctx.moveTo(de.x, de.y)
+      ctx.lineTo(ate.x, ate.y)
+      ctx.stroke()
+      ctx.restore()
+    }
   }
 
   if (resultado.brancaDepois) {

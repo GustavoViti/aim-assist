@@ -11,6 +11,20 @@ export const CONFIG = {
   raioCapturaCanto: 2.2,
   raioCapturaMeio: 1.8,
 
+  /**
+   * Branca depois do choque. O jogo faz a branca rolar: ela sai pela tangente deslizando e o atrito
+   * a curva ate a direcao 5/7 da tangente + 2/7 da chegada (gravacao debug, 2026-12-23: aos 108 s a
+   * branca foi reto para a esquerda, como a conta diz, e nao pela tangente). Quanto ela anda antes
+   * de curvar cresce com o quadrado da forca, que o app nao sabe: tacada fraca curva em menos de 1
+   * raio, forte (251 s) segue ~20 raios pela tangente.
+   */
+  rolamento: {
+    /** Escala da curva (forca ao quadrado sobre o atrito), em raios: tacada media. */
+    alcanceRaios: 40,
+    /** Pontos usados para desenhar a curva. */
+    passos: 12,
+  },
+
   mira: {
     /** Ruido de leitura da guia: medido abaixo de 0,05 grau nas fixtures. */
     zonaMortaGraus: 0.1,

@@ -1,3 +1,4 @@
+import { CONFIG } from '../config'
 import {
   distancia,
   intersecaoRaioCirculo,
@@ -39,6 +40,11 @@ export interface Trajetoria {
   readonly bola: number | null
   /** Direcao no ultimo trecho (depois das reflexoes). */
   readonly direcaoFinal: Vetor
+  /**
+   * Quantos trechos do comeco formam uma curva (a branca rolando depois do choque). Eles sao
+   * desenhados como uma linha so; a contagem de tabelas comeca depois deles.
+   */
+  readonly trechosCurva?: number
 }
 
 export interface Contato {
@@ -53,8 +59,13 @@ export interface ResultadoMira {
   readonly contato: Contato | null
   /** Caminho da bola atingida. */
   readonly alvo: Trajetoria | null
-  /** Caminho da branca depois do impacto (tacada sem efeito). null se a batida for reta (a branca para). */
+  /**
+   * Caminho da branca depois do impacto numa tacada sem efeito e de forca media: comeca pela
+   * tangente e curva para a frente (ela vem rolando). Na batida reta, segue a bola alvo.
+   */
   readonly brancaDepois: Trajetoria | null
+  /** So a tangente: o caminho da branca numa tacada forte. null na batida reta. */
+  readonly brancaForte: Trajetoria | null
 }
 
 export interface OpcoesMira {
@@ -68,6 +79,8 @@ export interface OpcoesMira {
    * de 2 a 13 graus de erro na bola alvo (teste5). A fisica so prolonga dali em diante.
    */
   readonly contatoDoJogo?: ContatoDoJogo
+  /** Escala da curva da branca depois do choque, em pixels (padrao: CONFIG.rolamento). */
+  readonly alcanceRolamento?: number
 }
 
 export interface ContatoDoJogo {
@@ -172,7 +185,13 @@ export function calculaMira(
   const alvoCentro = indice === null ? undefined : bolas[indice]
 
   if (trajetoriaBranca.fim !== 'bola' || indice === null || !fantasma || !alvoCentro) {
-    return { branca: trajetoriaBranca, contato: null, alvo: null, brancaDepois: null }
+    return {
+      branca: trajetoriaBranca,
+      contato: null,
+      alvo: null,
+      brancaDepois: null,
+      brancaForte: null,
+    }
   }
 
   const outras = bolas.filter((_, i) => i !== indice)
@@ -183,6 +202,7 @@ export function calculaMira(
       contato: { fantasma, bola: indice },
       alvo: null,
       brancaDepois: null,
+      brancaForte: null,
     }
   }
 
@@ -191,17 +211,96 @@ export function calculaMira(
   // A branca sai na tangente: tira da direcao a componente que foi transferida para a bola alvo.
   const dFinal = trajetoriaBranca.direcaoFinal
   const tangente = subtrai(dFinal, escala(normal, produtoEscalar(dFinal, normal)))
-  const brancaDepois =
+  const brancaForte =
     Math.hypot(tangente.x, tangente.y) < LIMIAR_BATIDA_RETA
       ? null
       : tracaRaio(mesa, fantasma, tangente, outras, 0)
+  const alcance = opcoes.alcanceRolamento ?? CONFIG.rolamento.alcanceRaios * mesa.raio
+  const curva = curvaDeRolamento(fantasma, dFinal, normal, alcance, CONFIG.rolamento.passos)
+  const brancaDepois = curva ? seguePelaCurva(mesa, curva, outras) : null
 
   return {
     branca: trajetoriaBranca,
     contato: { fantasma, bola: indice },
     alvo,
     brancaDepois,
+    brancaForte,
   }
+}
+
+export interface CurvaDeRolamento {
+  readonly pontos: readonly Vetor[]
+  /** Direcao quando a branca volta a rolar sem deslizar. */
+  readonly direcaoFinal: Vetor
+}
+
+/**
+ * Caminho da branca logo depois de bater numa bola, vindo rolando (sem efeito). No choque ela perde
+ * a velocidade na direcao da normal e fica com a tangente, mas o giro para a frente continua: o
+ * atrito, constante e na direcao da normal, empurra ate ela rolar de novo com velocidade
+ * 5/7 tangente + 2/7 chegada. Com velocidade inicial 1, o caminho e a parabola
+ * p(t) = inicio + alcance (tangente t + normal t^2 / 2), t de 0 a 2/7 cos(corte).
+ * `alcance` = forca^2 / atrito, em pixels. null se a branca nao chega a bater de frente.
+ */
+export function curvaDeRolamento(
+  inicio: Vetor,
+  chegada: Vetor,
+  normal: Vetor,
+  alcance: number,
+  passos: number,
+): CurvaDeRolamento | null {
+  const cos = produtoEscalar(chegada, normal)
+  if (cos <= 0) return null
+  const tangente = subtrai(chegada, escala(normal, cos))
+  const duracao = (2 / 7) * cos
+  const direcaoFinal = normaliza({
+    x: tangente.x + normal.x * duracao,
+    y: tangente.y + normal.y * duracao,
+  })
+  if (direcaoFinal === null) return null
+  const n = Math.max(1, Math.round(passos))
+  const pontos: Vetor[] = []
+  for (let i = 0; i <= n; i++) {
+    const t = (duracao * i) / n
+    const meio = (t * t) / 2
+    pontos.push({
+      x: inicio.x + alcance * (tangente.x * t + normal.x * meio),
+      y: inicio.y + alcance * (tangente.y * t + normal.y * meio),
+    })
+  }
+  return { pontos, direcaoFinal }
+}
+
+/**
+ * Anda pela curva e depois em linha reta ate a primeira tabela, bola ou caçapa. Se bater em algo
+ * no meio da curva, para ali.
+ */
+function seguePelaCurva(
+  mesa: Mesa,
+  curva: CurvaDeRolamento,
+  obstaculos: readonly Vetor[],
+): Trajetoria {
+  const [inicio] = curva.pontos
+  if (!inicio) return tracaRaio(mesa, { x: 0, y: 0 }, curva.direcaoFinal, obstaculos, 0)
+  const pontos: Vetor[] = [limitaAoRetangulo(inicio, mesa.rebote)]
+  for (let i = 1; i < curva.pontos.length; i++) {
+    const de = pontos[pontos.length - 1]
+    const ate = curva.pontos[i]
+    if (!de || !ate) continue
+    const passo = distancia(de, ate)
+    if (passo < 1e-9) continue
+    const trecho = tracaRaio(mesa, de, subtrai(ate, de), obstaculos, 0)
+    const parada = trecho.pontos[1]
+    if (parada && distancia(de, parada) <= passo) {
+      pontos.push(parada)
+      return { ...trecho, pontos, trechosCurva: pontos.length - 1 }
+    }
+    pontos.push(ate)
+  }
+  const ultimo = pontos[pontos.length - 1] ?? inicio
+  const reta = tracaRaio(mesa, ultimo, curva.direcaoFinal, obstaculos, 0)
+  const trechosCurva = pontos.length - 1
+  return { ...reta, pontos: [...pontos, ...reta.pontos.slice(1)], trechosCurva }
 }
 
 /** Trajetoria ate o contato desenhado pelo jogo; null se a bola atingida nao estiver na lista. */
