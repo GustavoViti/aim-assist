@@ -1,13 +1,25 @@
 :root {
-  --fundo: #0d1110;
-  --superficie: #161c1a;
+  color-scheme: dark;
+  --fundo: #0b0f0e;
+  --superficie: #121816;
+  --superficie-2: #1a2220;
+  --superficie-3: #222c29;
   --borda: #26302c;
-  --texto: #e4ebe8;
-  --texto-suave: #8a9893;
+  --borda-forte: #34423d;
+  --texto: #e6ece9;
+  --texto-suave: #8d9a95;
   --destaque: #3ddc97;
-  --alerta: #f5b041;
-  --raio: 6px;
-  font-family: 'Segoe UI', system-ui, sans-serif;
+  --destaque-fundo: rgba(61, 220, 151, 0.12);
+  --alerta: #f2b14c;
+  --perigo: #ef5b5b;
+  --raio: 8px;
+  --raio-pequeno: 5px;
+  --sombra: 0 14px 36px rgba(0, 10, 6, 0.6);
+  --transicao: 160ms ease;
+  --z-palco: 0;
+  --z-painel: 10;
+  --z-atalhos: 20;
+  font-family: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
   font-size: 14px;
   color: var(--texto);
   background: var(--fundo);
@@ -33,6 +45,220 @@ body {
   display: none !important;
 }
 
+/* ---------- Barra de cima ---------- */
+
+.barra {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  align-items: center;
+  padding: 10px 14px;
+  background: var(--superficie);
+  border-bottom: 1px solid var(--borda);
+}
+
+.marca {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  padding-right: 6px;
+}
+
+/* Mira desenhada em CSS: anel com um ponto no meio. */
+.marca-icone {
+  position: relative;
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--destaque);
+  border-radius: 50%;
+}
+
+.marca-icone::after {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  border-radius: 50%;
+  background: var(--destaque);
+}
+
+.marca-nome {
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.grupo {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+/* Grupos da barra: separador e um rotulo curto na frente. */
+.barra > .grupo[data-rotulo] {
+  padding-left: 14px;
+  border-left: 1px solid var(--borda);
+}
+
+.barra > .grupo[data-rotulo]::before {
+  content: attr(data-rotulo);
+  margin-right: 2px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--texto-suave);
+}
+
+.status {
+  margin-left: auto;
+}
+
+/* ---------- Controles ---------- */
+
+button,
+select,
+input[type='text'],
+input[type='number'] {
+  font: inherit;
+  color: var(--texto);
+  background: var(--superficie-2);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-pequeno);
+  padding: 6px 11px;
+  transition:
+    background-color var(--transicao),
+    border-color var(--transicao),
+    color var(--transicao),
+    transform var(--transicao);
+}
+
+button {
+  cursor: pointer;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+button:hover,
+select:hover {
+  background: var(--superficie-3);
+  border-color: var(--borda-forte);
+}
+
+button:active {
+  transform: translateY(1px);
+}
+
+:focus-visible {
+  outline: 2px solid var(--destaque);
+  outline-offset: 2px;
+}
+
+button.primario {
+  color: #06130d;
+  background: var(--destaque);
+  border-color: var(--destaque);
+}
+
+button.primario:hover {
+  background: #5be6a9;
+  border-color: #5be6a9;
+}
+
+button.secundario {
+  color: var(--texto-suave);
+  background: transparent;
+}
+
+button.secundario:hover {
+  color: var(--texto);
+}
+
+/* Botao que liga e desliga (telefone, debug) ou modo em andamento (calibrando). */
+button.ativo {
+  color: var(--destaque);
+  background: var(--destaque-fundo);
+  border-color: var(--destaque);
+}
+
+button.link {
+  padding: 2px 4px;
+  color: var(--texto-suave);
+  background: transparent;
+  border-color: transparent;
+}
+
+button.link:hover {
+  color: var(--texto);
+  background: transparent;
+}
+
+select {
+  max-width: 240px;
+  cursor: pointer;
+}
+
+/* ---------- Status ---------- */
+
+.selo {
+  display: inline-flex;
+  gap: 7px;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--superficie-2);
+  color: var(--texto-suave);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.selo::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--borda-forte);
+}
+
+.selo.parada {
+  color: var(--destaque);
+}
+
+.selo.parada::before {
+  background: var(--destaque);
+}
+
+.selo.movendo {
+  color: var(--alerta);
+}
+
+.selo.movendo::before {
+  background: var(--alerta);
+}
+
+.selo.rec {
+  color: var(--perigo);
+  font-weight: 600;
+}
+
+.selo.rec::before {
+  background: var(--perigo);
+  animation: pisca 1s ease-in-out infinite;
+}
+
+@keyframes pisca {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+/* ---------- Palco ---------- */
+
+.palco {
+  position: relative;
+  z-index: var(--z-palco);
+  min-height: 0;
+  background: radial-gradient(ellipse at center, #0e1513 0%, #060908 75%);
+}
+
 /*
  * O video aparece direto (o compositor mostra sem custo de CPU) e o canvas transparente fica por
  * cima so com o desenho. Copiar o video para o canvas a cada quadro custava 3-12 ms de CPU.
@@ -52,83 +278,6 @@ body {
   object-fit: contain;
 }
 
-.barra {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 16px;
-  align-items: center;
-  padding: 8px 12px;
-  background: var(--superficie);
-  border-bottom: 1px solid var(--borda);
-}
-
-.grupo {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-}
-
-.status {
-  margin-left: auto;
-}
-
-button,
-select,
-input[type='text'] {
-  font: inherit;
-  color: var(--texto);
-  background: var(--fundo);
-  border: 1px solid var(--borda);
-  border-radius: var(--raio);
-  padding: 5px 10px;
-}
-
-button {
-  cursor: pointer;
-}
-
-button:hover,
-select:hover {
-  border-color: var(--destaque);
-}
-
-button.ativo {
-  border-color: var(--destaque);
-  color: var(--destaque);
-}
-
-button.secundario {
-  color: var(--texto-suave);
-}
-
-select {
-  max-width: 260px;
-}
-
-.selo {
-  padding: 3px 8px;
-  border-radius: 999px;
-  border: 1px solid var(--borda);
-  color: var(--texto-suave);
-  font-variant-numeric: tabular-nums;
-}
-
-.selo.parada {
-  color: var(--destaque);
-  border-color: var(--destaque);
-}
-
-.selo.movendo {
-  color: var(--alerta);
-  border-color: var(--alerta);
-}
-
-.palco {
-  position: relative;
-  min-height: 0;
-  background: #050706;
-}
-
 #tela {
   position: absolute;
   inset: 0;
@@ -144,34 +293,137 @@ select {
   inset: 0;
   display: grid;
   place-items: center;
-  margin: 0;
-  color: var(--texto-suave);
+  padding: 24px;
   pointer-events: none;
 }
 
+.vazio-cartao {
+  max-width: 460px;
+  padding: 26px 30px 28px;
+  background: var(--superficie);
+  border: 1px solid var(--borda);
+  border-radius: 14px;
+  box-shadow: var(--sombra);
+  line-height: 1.55;
+}
+
+.vazio-cartao h1 {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin: 0 0 14px;
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+.vazio-cartao ol {
+  margin: 0 0 14px;
+  padding-left: 20px;
+  color: var(--texto);
+}
+
+.vazio-cartao li + li {
+  margin-top: 6px;
+}
+
+.vazio-cartao li::marker {
+  color: var(--destaque);
+  font-weight: 600;
+}
+
+.vazio-cartao p {
+  margin: 0;
+  color: var(--texto-suave);
+}
+
+.vazio-cartao strong {
+  font-weight: 600;
+}
+
+/* ---------- Paineis flutuantes ---------- */
+
 .painel {
   position: fixed;
-  top: 64px;
+  top: 68px;
   left: 50%;
+  z-index: var(--z-painel);
   transform: translateX(-50%);
   display: flex;
+  flex-wrap: wrap;
   gap: 12px;
   align-items: center;
-  padding: 10px 14px;
-  background: var(--superficie);
-  border: 1px solid var(--destaque);
+  max-width: calc(100vw - 32px);
+  padding: 12px 16px;
+  background: rgba(18, 24, 22, 0.94);
+  border: 1px solid var(--borda-forte);
+  border-top: 2px solid var(--destaque);
   border-radius: var(--raio);
+  box-shadow: var(--sombra);
+  backdrop-filter: blur(6px);
 }
 
 .instrucao {
   margin: 0;
 }
 
+/* ---------- Atalhos ---------- */
+
+.atalhos {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-atalhos);
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(4, 7, 6, 0.6);
+  backdrop-filter: blur(3px);
+}
+
+.atalhos-cartao {
+  width: min(520px, 100%);
+  padding: 22px 26px 24px;
+  background: var(--superficie);
+  border: 1px solid var(--borda-forte);
+  border-radius: 14px;
+  box-shadow: var(--sombra);
+}
+
+.atalhos-cartao h2 {
+  margin: 0 0 14px;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.atalhos-cartao dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px 16px;
+  margin: 0 0 18px;
+}
+
+/* Cada linha vem num div (HTML valido para dl); o div some da grade e dt/dd viram as colunas. */
+.atalhos-cartao dl > div {
+  display: contents;
+}
+
+.atalhos-cartao dt {
+  text-align: right;
+}
+
+.atalhos-cartao dd {
+  margin: 0;
+  color: var(--texto-suave);
+}
+
+/* ---------- Rodape ---------- */
+
 .ajuda {
   display: flex;
   flex-wrap: wrap;
-  gap: 18px;
-  padding: 6px 12px;
+  gap: 6px 18px;
+  align-items: center;
+  padding: 7px 14px;
   color: var(--texto-suave);
   background: var(--superficie);
   border-top: 1px solid var(--borda);
@@ -181,12 +433,21 @@ select {
 .ajuda .aviso {
   margin-left: auto;
   color: var(--alerta);
+  font-weight: 500;
 }
 
 kbd {
-  padding: 0 5px;
-  border: 1px solid var(--borda);
+  display: inline-block;
+  min-width: 20px;
+  margin-right: 2px;
+  padding: 1px 5px;
+  border: 1px solid var(--borda-forte);
+  border-bottom-width: 2px;
   border-radius: 4px;
+  background: var(--superficie-2);
   font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  text-align: center;
   color: var(--texto);
 }

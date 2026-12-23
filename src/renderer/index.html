@@ -15,8 +15,13 @@
   </head>
   <body>
     <header class="barra">
-      <div class="grupo">
-        <button id="btn-arquivo" type="button">Abrir video</button>
+      <div class="marca">
+        <span class="marca-icone" aria-hidden="true"></span>
+        <span class="marca-nome">Assistente de Mira</span>
+      </div>
+
+      <div class="grupo" data-rotulo="Arquivo">
+        <button id="btn-arquivo" type="button" class="secundario">Abrir vídeo</button>
         <input
           id="entrada-arquivo"
           class="oculto"
@@ -25,15 +30,15 @@
         />
       </div>
 
-      <div class="grupo">
+      <div class="grupo" data-rotulo="Captura">
         <select id="lista-janelas" aria-label="Janela do receptor AirPlay">
           <option value="">Janela do AirPlay...</option>
         </select>
         <button id="btn-atualizar-janelas" type="button" title="Atualizar lista">Atualizar</button>
-        <button id="btn-usar-janela" type="button">Capturar janela</button>
+        <button id="btn-usar-janela" type="button" class="primario">Capturar janela</button>
       </div>
 
-      <div class="grupo">
+      <div class="grupo" data-rotulo="Mesa">
         <select id="lista-calibracoes" aria-label="Calibracao da mesa">
           <option value="">Sem calibracao</option>
         </select>
@@ -41,9 +46,20 @@
         <button id="btn-calibrar" type="button" class="secundario">Manual (C)</button>
       </div>
 
+      <div class="grupo" data-rotulo="Previsão">
+        <button id="btn-tabelas" type="button" title="Tabelas da branca (1 a 3)">2 tabelas</button>
+        <button id="btn-telefone" type="button" title="Telefone: bola alvo batendo em outra (T)">
+          Telefone
+        </button>
+        <button id="btn-debug" type="button" title="Mostrar mesa e bolas detectadas (D)">
+          Debug
+        </button>
+      </div>
+
       <div class="grupo status">
         <span id="status-mesa" class="selo">Sem fonte</span>
         <span id="status-tabelas" class="selo">2 tabelas</span>
+        <span id="status-gravacao" class="selo rec oculto">REC</span>
         <span id="status-fps" class="selo">0 fps</span>
       </div>
     </header>
@@ -51,9 +67,17 @@
     <main class="palco">
       <div id="fontes" class="fontes" aria-hidden="true"></div>
       <canvas id="tela"></canvas>
-      <p id="vazio" class="vazio">
-        Abra um video gravado no modo treino ou capture a janela do receptor AirPlay.
-      </p>
+      <div id="vazio" class="vazio">
+        <div class="vazio-cartao">
+          <h1><span class="marca-icone" aria-hidden="true"></span>Pronto para mirar</h1>
+          <ol>
+            <li>Espelhe o iPhone no LonelyScreen (AirPlay).</li>
+            <li>Escolha a janela do LonelyScreen e clique em <strong>Capturar janela</strong>.</li>
+            <li>Abra o modo treino: a mesa é calibrada sozinha.</li>
+          </ol>
+          <p>Também dá para abrir um vídeo gravado em <strong>Abrir vídeo</strong>.</p>
+        </div>
+      </div>
     </main>
 
     <section id="painel-calibracao" class="painel oculto" aria-live="polite">
@@ -66,18 +90,75 @@
       <button id="btn-cancelar-calibracao" type="button" class="secundario">Cancelar (Esc)</button>
     </section>
 
+    <section id="painel-atalhos" class="atalhos oculto" aria-labelledby="titulo-atalhos">
+      <div class="atalhos-cartao">
+        <h2 id="titulo-atalhos">Atalhos</h2>
+        <dl>
+          <div>
+            <dt><kbd>A</kbd></dt>
+            <dd>Calibrar a mesa automaticamente</dd>
+          </div>
+          <div>
+            <dt><kbd>C</kbd></dt>
+            <dd>Calibrar a mesa na mão</dd>
+          </div>
+          <div>
+            <dt><kbd>B</kbd></dt>
+            <dd>Posicionar a branca com o mouse</dd>
+          </div>
+          <div>
+            <dt><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd></dt>
+            <dd>Tabelas da branca</dd>
+          </div>
+          <div>
+            <dt><kbd>T</kbd></dt>
+            <dd>Telefone (bola alvo batendo em outra)</dd>
+          </div>
+          <div>
+            <dt><kbd>D</kbd></dt>
+            <dd>Debug: mesa e bolas detectadas</dd>
+          </div>
+          <div>
+            <dt><kbd>G</kbd></dt>
+            <dd>Gravar a captura crua (para medir)</dd>
+          </div>
+          <div>
+            <dt><kbd>V</kbd></dt>
+            <dd>Gravar a demo (vídeo com as linhas)</dd>
+          </div>
+          <div>
+            <dt><kbd>Backspace</kbd></dt>
+            <dd>Desfazer o último clique da calibração</dd>
+          </div>
+          <div>
+            <dt><kbd>Espaço</kbd></dt>
+            <dd>Pausar o vídeo</dd>
+          </div>
+          <div>
+            <dt><kbd>F11</kbd></dt>
+            <dd>Tela cheia</dd>
+          </div>
+          <div>
+            <dt><kbd>Esc</kbd></dt>
+            <dd>Cancelar / fechar</dd>
+          </div>
+          <div>
+            <dt><kbd>?</kbd></dt>
+            <dd>Esta lista</dd>
+          </div>
+        </dl>
+        <button id="btn-fechar-atalhos" type="button" class="secundario">Fechar (Esc)</button>
+      </div>
+    </section>
+
     <footer class="ajuda">
-      <span><kbd>B</kbd> posicionar a branca</span>
-      <span><kbd>1</kbd>-<kbd>3</kbd> tabelas</span>
+      <span><kbd>A</kbd> calibrar</span>
+      <span><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> tabelas</span>
       <span><kbd>T</kbd> telefone</span>
-      <span><kbd>D</kbd> debug</span>
       <span><kbd>G</kbd> gravar captura</span>
       <span><kbd>V</kbd> gravar demo</span>
-      <span><kbd>A</kbd> calibrar auto</span>
-      <span><kbd>C</kbd> calibrar manual</span>
-      <span><kbd>Espaco</kbd> pausar video</span>
-      <span><kbd>F11</kbd> tela cheia</span>
-      <span class="aviso">Somente modo treino.</span>
+      <button id="btn-atalhos" type="button" class="link">Todos os atalhos <kbd>?</kbd></button>
+      <span class="aviso">Somente modo treino</span>
     </footer>
 
     <script type="module" src="./main.ts"></script>

@@ -31,7 +31,7 @@ const NOME_CALIBRACAO_AUTO = 'auto'
 const JANELA_AUTO_MS = 8000
 
 const tela = elemento('tela', HTMLCanvasElement)
-const vazio = elemento('vazio', HTMLParagraphElement)
+const vazio = elemento('vazio', HTMLDivElement)
 const containerFontes = elemento('fontes', HTMLDivElement)
 const entradaArquivo = elemento('entrada-arquivo', HTMLInputElement)
 const listaJanelas = elemento('lista-janelas', HTMLSelectElement)
@@ -44,6 +44,11 @@ const nomeCalibracao = elemento('nome-calibracao', HTMLInputElement)
 const statusMesa = elemento('status-mesa', HTMLSpanElement)
 const statusTabelas = elemento('status-tabelas', HTMLSpanElement)
 const statusFps = elemento('status-fps', HTMLSpanElement)
+const statusGravacao = elemento('status-gravacao', HTMLSpanElement)
+const btnTabelas = elemento('btn-tabelas', HTMLButtonElement)
+const btnTelefone = elemento('btn-telefone', HTMLButtonElement)
+const btnDebug = elemento('btn-debug', HTMLButtonElement)
+const painelAtalhos = elemento('painel-atalhos', HTMLElement)
 
 const contexto = tela.getContext('2d')
 if (contexto === null) throw new Error('Canvas 2D indisponivel')
@@ -316,6 +321,21 @@ async function calibrarAutomatico(silencioso: boolean): Promise<boolean> {
   return true
 }
 
+/** Os botoes de Previsao fazem o mesmo que as teclas. Sem foco no botao, o Espaco nao o aperta de novo. */
+function tecla(key: string): void {
+  if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+  window.dispatchEvent(new KeyboardEvent('keydown', { key }))
+}
+btnTabelas.addEventListener('click', () =>
+  tecla(String((estado.tabelas % CONFIG.tabelasMaximo) + 1)),
+)
+btnTelefone.addEventListener('click', () => tecla('t'))
+btnDebug.addEventListener('click', () => tecla('d'))
+elemento('btn-atalhos', HTMLButtonElement).addEventListener('click', () => tecla('?'))
+elemento('btn-fechar-atalhos', HTMLButtonElement).addEventListener('click', () =>
+  mostrar(painelAtalhos, false),
+)
+
 elemento('btn-calibrar-auto', HTMLButtonElement).addEventListener('click', () => {
   estado.autoAte = 0
   void calibrarAutomatico(false)
@@ -351,6 +371,15 @@ window.addEventListener('keydown', (evento) => {
   if (evento.target instanceof HTMLInputElement) {
     if (evento.key === 'Enter') void salvarCalibracao()
     if (evento.key === 'Escape') encerrarCalibracao()
+    return
+  }
+  const atalhosAbertos = !painelAtalhos.classList.contains('oculto')
+  if (evento.key === '?') {
+    mostrar(painelAtalhos, !atalhosAbertos)
+    return
+  }
+  if (atalhosAbertos && evento.key === 'Escape') {
+    mostrar(painelAtalhos, false)
     return
   }
   switch (evento.key) {
@@ -417,12 +446,23 @@ window.addEventListener('keydown', (evento) => {
 let quadrosNoSegundo = 0
 let inicioSegundo = performance.now()
 
+/** So mexe no DOM quando o texto muda: o status e atualizado a cada quadro. */
+function trocaTexto(el: HTMLElement, texto: string): void {
+  if (el.textContent !== texto) el.textContent = texto
+}
+
 function atualizarStatus(agora: number): void {
   quadrosNoSegundo++
   if (agora - inicioSegundo >= 1000) {
-    const resolucao = estado.fonte ? `${estado.fonte.largura()}x${estado.fonte.altura()} | ` : ''
+    const resumo = `${quadrosNoSegundo} fps · ${estado.msPipeline.toFixed(0)} ms`
     const t = estado.tempos
-    statusFps.textContent = `${gravador.gravando ? 'GRAVANDO | ' : ''}${demo.gravando ? 'DEMO | ' : ''}${resolucao}${quadrosNoSegundo} fps | total ${estado.msPipeline.toFixed(0)} ms (bitmap ${t.bitmap.toFixed(0)}, leitura ${t.leitura.toFixed(0)}, mira ${t.mira.toFixed(0)}, bolas ${t.bolas.toFixed(0)})`
+    const resolucao = estado.fonte ? `${estado.fonte.largura()}x${estado.fonte.altura()} · ` : ''
+    trocaTexto(
+      statusFps,
+      estado.debug
+        ? `${resolucao}${resumo} (bitmap ${t.bitmap.toFixed(0)}, leitura ${t.leitura.toFixed(0)}, mira ${t.mira.toFixed(0)}, bolas ${t.bolas.toFixed(0)})`
+        : resumo,
+    )
     quadrosNoSegundo = 0
     inicioSegundo = agora
   }
@@ -434,7 +474,20 @@ function atualizarStatus(agora: number): void {
         : estado.origemMira === 'mouse'
           ? 'mira no mouse'
           : 'sem mira'
-  statusTabelas.textContent = `${estado.tabelas} ${estado.tabelas === 1 ? 'tabela' : 'tabelas'}${estado.telefone ? ' | telefone' : ''} | ${mira}`
+  trocaTexto(statusTabelas, mira)
+  trocaTexto(btnTabelas, `${estado.tabelas} ${estado.tabelas === 1 ? 'tabela' : 'tabelas'}`)
+  btnTelefone.classList.toggle('ativo', estado.telefone)
+  btnTelefone.setAttribute('aria-pressed', String(estado.telefone))
+  btnDebug.classList.toggle('ativo', estado.debug)
+  btnDebug.setAttribute('aria-pressed', String(estado.debug))
+  const gravando = gravador.gravando || demo.gravando
+  mostrar(statusGravacao, gravando)
+  if (gravando) {
+    trocaTexto(
+      statusGravacao,
+      gravador.gravando && demo.gravando ? 'REC' : demo.gravando ? 'REC demo' : 'REC captura',
+    )
+  }
 
   // Girar a mira mexe na imagem, mas nao e bola rolando.
   const mirando = estado.origemMira === 'guia' || estado.origemMira === 'taco'
