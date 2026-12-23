@@ -38,8 +38,8 @@ export const CONFIG = {
     aberturaMinimaGraus: 1,
     aberturaMaximaGraus: 15,
     /**
-     * Acima disto o caminho de B nao e desenhado, so o contato de A com B: num raspao o leque passa
-     * de 15 graus e a linha nao diz nada (teste5: metade dos telefones).
+     * Acima disto o caminho de B sai fraco e tracejado (so uma ideia da direcao): num raspao, ou com
+     * A andando muito ate B, o leque passa de 10 graus (teste5: metade dos telefones).
      */
     aberturaParaMostrarGraus: 8,
     /**

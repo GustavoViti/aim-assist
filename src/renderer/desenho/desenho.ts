@@ -166,11 +166,16 @@ export function desenharTelefone(
   const espessura = Math.max(2, mesa.raio * 0.16)
   const origem = telefone.trajetoria.pontos[0]
   const naCacapa = telefone.trajetoria.fim === 'cacapa'
-  const cor = telefone.entra
-    ? CORES.telefoneEntra
-    : naCacapa
-      ? CORES.telefoneTalvez
-      : CORES.telefone
+  // Leque largo demais (A anda muito ate B, ou raspao): a direcao de B e so uma ideia. Desenha
+  // fraco e tracejado, sem a cor de "entra".
+  const incerto = telefone.abertura > (CONFIG.telefone.aberturaParaMostrarGraus * Math.PI) / 180
+  const cor = incerto
+    ? CORES.telefone
+    : telefone.entra
+      ? CORES.telefoneEntra
+      : naCacapa
+        ? CORES.telefoneTalvez
+        : CORES.telefone
 
   // Fantasma de A encostando em B.
   ctx.save()
@@ -180,7 +185,6 @@ export function desenharTelefone(
   circulo(ctx, telefone.contato, mesa.raio)
   ctx.stroke()
   ctx.restore()
-  if (telefone.abertura > (CONFIG.telefone.aberturaParaMostrarGraus * Math.PI) / 180) return
 
   // Leque: so o primeiro trecho das bordas (depois de uma tabela ele ja nao diz muito).
   const [menos, mais] = telefone.bordas
@@ -189,7 +193,7 @@ export function desenharTelefone(
   if (origem && p1 && p2) {
     ctx.save()
     ctx.fillStyle = cor
-    ctx.globalAlpha = 0.18
+    ctx.globalAlpha = incerto ? 0.1 : 0.18
     ctx.beginPath()
     ctx.moveTo(origem.x, origem.y)
     ctx.lineTo(p1.x, p1.y)
@@ -199,7 +203,23 @@ export function desenharTelefone(
     ctx.restore()
   }
 
-  desenharTrajetoria(ctx, telefone.trajetoria, cor, espessura)
+  if (incerto) {
+    const fim = telefone.trajetoria.pontos[1]
+    if (origem && fim) {
+      ctx.save()
+      ctx.strokeStyle = cor
+      ctx.lineWidth = espessura * 0.75
+      ctx.globalAlpha = 0.6
+      ctx.setLineDash([espessura * 3, espessura * 3])
+      ctx.beginPath()
+      ctx.moveTo(origem.x, origem.y)
+      ctx.lineTo(fim.x, fim.y)
+      ctx.stroke()
+      ctx.restore()
+    }
+  } else {
+    desenharTrajetoria(ctx, telefone.trajetoria, cor, espessura)
+  }
 
   if (telefone.depoisA) {
     ctx.save()
