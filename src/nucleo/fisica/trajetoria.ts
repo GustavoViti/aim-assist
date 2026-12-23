@@ -64,8 +64,8 @@ export interface ResultadoMira {
    * tangente e curva para a frente (ela vem rolando). Na batida reta, segue a bola alvo.
    */
   readonly brancaDepois: Trajetoria | null
-  /** So a tangente: o caminho da branca numa tacada forte. null na batida reta. */
-  readonly brancaForte: Trajetoria | null
+  /** Caminho da branca numa tacada fraca: vira quase na hora para a direcao final. */
+  readonly brancaFraca: Trajetoria | null
 }
 
 export interface OpcoesMira {
@@ -190,7 +190,7 @@ export function calculaMira(
       contato: null,
       alvo: null,
       brancaDepois: null,
-      brancaForte: null,
+      brancaFraca: null,
     }
   }
 
@@ -202,7 +202,7 @@ export function calculaMira(
       contato: { fantasma, bola: indice },
       alvo: null,
       brancaDepois: null,
-      brancaForte: null,
+      brancaFraca: null,
     }
   }
 
@@ -211,20 +211,27 @@ export function calculaMira(
   // A branca sai na tangente: tira da direcao a componente que foi transferida para a bola alvo.
   const dFinal = trajetoriaBranca.direcaoFinal
   const tangente = subtrai(dFinal, escala(normal, produtoEscalar(dFinal, normal)))
-  const brancaForte =
-    Math.hypot(tangente.x, tangente.y) < LIMIAR_BATIDA_RETA
-      ? null
-      : tracaRaio(mesa, fantasma, tangente, outras, 0)
   const alcance = opcoes.alcanceRolamento ?? CONFIG.rolamento.alcanceRaios * mesa.raio
   const curva = curvaDeRolamento(fantasma, dFinal, normal, alcance, CONFIG.rolamento.passos)
   const brancaDepois = curva ? seguePelaCurva(mesa, curva, outras) : null
+  const fraca =
+    Math.hypot(tangente.x, tangente.y) < LIMIAR_BATIDA_RETA
+      ? null
+      : curvaDeRolamento(
+          fantasma,
+          dFinal,
+          normal,
+          CONFIG.rolamento.fracaRaios * mesa.raio,
+          CONFIG.rolamento.passos,
+        )
+  const brancaFraca = fraca ? seguePelaCurva(mesa, fraca, outras) : null
 
   return {
     branca: trajetoriaBranca,
     contato: { fantasma, bola: indice },
     alvo,
     brancaDepois,
-    brancaForte,
+    brancaFraca,
   }
 }
 

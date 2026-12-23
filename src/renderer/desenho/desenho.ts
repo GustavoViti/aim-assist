@@ -97,19 +97,19 @@ export function desenharMira(
     desenharTrajetoria(ctx, resultado.alvo, cor, espessura)
   }
 
-  // Tacada forte: a branca vai mais longe pela tangente antes de curvar. Fica so de referencia.
-  if (resultado.brancaForte) {
-    const de = resultado.brancaForte.pontos[0]
-    const ate = resultado.brancaForte.pontos[1]
-    if (de && ate) {
+  // Tacada fraca: a branca vira quase na hora. Fica so de referencia, fraca e tracejada.
+  if (resultado.brancaFraca) {
+    const pontos = resultado.brancaFraca.pontos
+    const primeiro = pontos[0]
+    if (primeiro && pontos.length > 1) {
       ctx.save()
       ctx.strokeStyle = CORES.brancaDepois
       ctx.lineWidth = espessura * 0.5
       ctx.globalAlpha = 0.3
       ctx.setLineDash([espessura * 2, espessura * 3])
       ctx.beginPath()
-      ctx.moveTo(de.x, de.y)
-      ctx.lineTo(ate.x, ate.y)
+      ctx.moveTo(primeiro.x, primeiro.y)
+      for (const p of pontos.slice(1)) ctx.lineTo(p.x, p.y)
       ctx.stroke()
       ctx.restore()
     }

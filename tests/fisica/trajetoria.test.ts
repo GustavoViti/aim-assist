@@ -143,14 +143,14 @@ describe('calculaMira', () => {
     // Primeiro trecho do alvo: sai do centro (30,25) direto para a direita ate a tabela.
     pertoDe(r.alvo?.pontos[0], 30, 25)
     pertoDe(r.alvo?.pontos[1], 100, 25)
-    expect(r.brancaForte).toBeNull()
+    expect(r.brancaFraca).toBeNull()
     // A alvo saiu da frente: a branca segue reto ate a tabela.
     expect(r.brancaDepois?.direcaoFinal.x).toBeCloseTo(1)
     expect(r.brancaDepois?.direcaoFinal.y).toBeCloseTo(0)
     expect(r.brancaDepois?.pontos.at(-1)?.x).toBeCloseTo(100)
   })
 
-  it('corte: branca sai a 90 graus da bola alvo', () => {
+  it('corte: branca sai a 90 graus da bola alvo (comeco da curva)', () => {
     // Branca levemente acima da linha: corta a bola alvo para baixo.
     const r = calculaMira(
       mesaSemCacapas,
@@ -160,15 +160,17 @@ describe('calculaMira', () => {
       opcoes,
     )
     const fantasma = r.contato?.fantasma
-    if (!fantasma || !r.alvo || !r.brancaForte) throw new Error('esperava contato com corte')
+    if (!fantasma || !r.alvo || !r.brancaDepois) throw new Error('esperava contato com corte')
     const direcaoAlvo = unitario(30 - fantasma.x, 25 - fantasma.y)
     const inicioAlvo = r.alvo.pontos[1]
-    const inicioBranca = r.brancaForte.pontos[1]
+    // Primeiro pedaco da curva: a branca sai pela tangente.
+    const inicioBranca = r.brancaDepois.pontos[1]
     if (!inicioAlvo || !inicioBranca) throw new Error('trajetorias vazias')
     const saidaAlvo = unitario(inicioAlvo.x - 30, inicioAlvo.y - 25)
     const saidaBranca = unitario(inicioBranca.x - fantasma.x, inicioBranca.y - fantasma.y)
     expect(produtoEscalar(saidaAlvo, direcaoAlvo)).toBeCloseTo(1)
-    expect(produtoEscalar(saidaAlvo, saidaBranca)).toBeCloseTo(0)
+    // O primeiro pedaco e uma corda da curva: quase perpendicular.
+    expect(produtoEscalar(saidaAlvo, saidaBranca)).toBeCloseTo(0, 1)
     // Alvo vai para baixo-direita, branca para cima-direita.
     expect(saidaAlvo.y).toBeLessThan(0)
     expect(saidaBranca.y).toBeGreaterThan(0)
