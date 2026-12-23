@@ -3,7 +3,12 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { validaCalibracao } from '../../src/nucleo/calibracao'
 import { paraFrame, prepararAnalise } from '../../src/nucleo/deteccao/analise'
-import { detectaBolas } from '../../src/nucleo/deteccao/bolas'
+import {
+  BOLAS_NA_MESA,
+  deteccaoPlausivel,
+  detectaBolas,
+  type ResultadoBolas,
+} from '../../src/nucleo/deteccao/bolas'
 import { lerImagem } from '../../tools/imagens'
 
 /*
@@ -52,5 +57,24 @@ describe('deteccao de bolas nas fixtures do modo treino', () => {
         Math.hypot((branca?.x ?? 0) - esperado.branca[0], (branca?.y ?? 0) - esperado.branca[1]),
       ).toBeLessThanOrEqual(TOLERANCIA)
     }
+  })
+})
+
+describe('deteccao plausivel', () => {
+  const com = (n: number): ResultadoBolas =>
+    ({
+      bolas: Array.from({ length: n }, (_, i) => ({
+        centro: { x: i, y: 0 },
+        fracaoBranca: 0,
+        fracaoColorida: 1,
+      })),
+      branca: 0,
+      feltro: {},
+      raioMedido: null,
+    }) as unknown as ResultadoBolas
+
+  it('aceita ate a mesa cheia e recusa mais bolas do que cabem', () => {
+    expect(deteccaoPlausivel(com(BOLAS_NA_MESA))).toBe(true)
+    expect(deteccaoPlausivel(com(27))).toBe(false)
   })
 })

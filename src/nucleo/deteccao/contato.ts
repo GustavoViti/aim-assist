@@ -25,6 +25,14 @@ export const LIMITES_CONTATO = {
    */
   miolo: 0.45,
   mioloMaximo: 0.7,
+  /**
+   * Onde medir o desvio lateral do miolo da guia, em raios a partir da branca, e ate onde procurar
+   * para o lado. Com a bola na mao, o icone da mao deforma a branca e o centro detectado sai ~3 px
+   * da linha (f0061-63 do teste6): seguir a reta do centro perdia a guia logo no comeco.
+   */
+  desvioDe: 1.5,
+  desvioAte: 4.5,
+  desvioLado: 0.6,
   /** Falha tolerada ao seguir a guia ate o fim, em raios. */
   falhaGuia: 0.35,
   /** Onde procurar o centro do anel, em raios a partir do fim da guia (antes e depois). */
@@ -72,6 +80,43 @@ function eAnel(img: ImagemRGBA, x: number, y: number): boolean {
     p[0] >= LIMITES_CONTATO.vermelhoMinimo &&
     Math.max(p[1], p[2]) <= LIMITES_CONTATO.vermelhoOutros
   )
+}
+
+/**
+ * Quanto o miolo branco da guia esta para o lado da reta que sai do centro detectado da branca
+ * (mesma convencao de `l` do achaAnel). Mediana das medidas perto da branca; 0 se nao der.
+ */
+function desvioDaGuia(
+  img: ImagemRGBA,
+  branca: Vetor,
+  direcao: Vetor,
+  comprimento: number,
+  raio: number,
+): number {
+  const medidas: number[] = []
+  const ate = Math.min(raio * LIMITES_CONTATO.desvioAte, comprimento)
+  const lado = raio * LIMITES_CONTATO.desvioLado
+  for (let t = raio * LIMITES_CONTATO.desvioDe; t <= ate; t += 1) {
+    let soma = 0
+    let n = 0
+    for (let l = -lado; l <= lado; l += 0.25) {
+      if (
+        eBranco(
+          img,
+          branca.x + direcao.x * t - direcao.y * l,
+          branca.y + direcao.y * t + direcao.x * l,
+        )
+      ) {
+        soma += l
+        n++
+      }
+    }
+    // Miolo da guia: poucos pixels de largura. Mais que isso e outra coisa branca (bola, mao).
+    if (n > 0 && n <= 16) medidas.push(soma / n)
+  }
+  if (medidas.length < 4) return 0
+  medidas.sort((a, b) => a - b)
+  return medidas[medidas.length >> 1] ?? 0
 }
 
 /** Segue o miolo branco da guia a partir de `de` (px) e devolve onde ele acaba. */
@@ -179,8 +224,10 @@ export function leContato(
   bolas: readonly Vetor[],
   raio: number,
 ): ContatoDoJogo | null {
-  const fim = fimDaGuia(img, branca, direcao, comprimento * 0.8, raio)
-  const fantasma = achaAnel(img, branca, direcao, fim, raio)
+  const desvio = desvioDaGuia(img, branca, direcao, comprimento, raio)
+  const origem = { x: branca.x - direcao.y * desvio, y: branca.y + direcao.x * desvio }
+  const fim = fimDaGuia(img, origem, direcao, comprimento * 0.8, raio)
+  const fantasma = achaAnel(img, origem, direcao, fim, raio)
   if (!fantasma) return null
 
   // A bola atingida encosta no anel (centros a 2 raios) e fica na frente dele. A distancia ao

@@ -118,4 +118,14 @@ describe('leitura do contato desenhado pelo jogo', () => {
     const angulo = Math.atan2(c?.direcaoAlvo.y ?? 0, c?.direcaoAlvo.x ?? 0)
     expect(Math.abs(angulo - 0.6)).toBeLessThan(0.03)
   })
+
+  it('com a branca detectada fora da linha (bola na mao), acha a guia ao lado e o anel', () => {
+    const deslocada = { x: branca.x, y: branca.y + 3 }
+    const c = leContato(cena(true), deslocada, { x: 1, y: 0 }, 60, [deslocada, alvo], RAIO)
+    expect(c).not.toBeNull()
+    expect(
+      Math.hypot((c?.fantasma.x ?? 0) - fantasma.x, (c?.fantasma.y ?? 0) - fantasma.y),
+    ).toBeLessThan(0.6)
+    expect(c?.alvo).toEqual(alvo)
+  })
 })

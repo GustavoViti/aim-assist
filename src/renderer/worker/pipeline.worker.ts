@@ -1,5 +1,5 @@
 import { CONFIG } from '../../nucleo/config'
-import { detectaBolas } from '../../nucleo/deteccao/bolas'
+import { deteccaoPlausivel, detectaBolas } from '../../nucleo/deteccao/bolas'
 import { DetectorMesaParada } from '../../nucleo/deteccao/estadoMesa'
 import { leContato } from '../../nucleo/deteccao/contato'
 import { detectaMira } from '../../nucleo/deteccao/mira'
@@ -125,8 +125,9 @@ function analisa(
     const resultado = detectaBolas({ largura, altura, dados: pixels }, opcoesBolas)
     ultimaDeteccao = agora
     msBolas = performance.now() - agora
-    // Mirando, o taco pode cobrir a branca: sem ela, fica a deteccao anterior.
-    if (mesaParada || resultado.branca !== null) {
+    // Mirando, o taco pode cobrir a branca: sem ela, fica a deteccao anterior. Com mais bolas do
+    // que cabem na mesa (faixa de texto do jogo por cima), tambem.
+    if (deteccaoPlausivel(resultado) && (mesaParada || resultado.branca !== null)) {
       bolas = resultado.bolas.map((b) => b.centro)
       bolasAtuais = bolas
       branca = resultado.branca

@@ -31,6 +31,17 @@ export interface BolaDetectada {
   readonly fracaoColorida: number
 }
 
+/** Uma mesa de 8 Ball tem no maximo 15 bolas e a branca. */
+export const BOLAS_NA_MESA = 16
+
+/**
+ * Mais bolas do que cabem na mesa: algo cobre a mesa (a faixa "Suas bolas sao listradas!" no
+ * comeco da partida tem letras brancas que parecem bolas, f0028 do teste5). A deteccao nao vale.
+ */
+export function deteccaoPlausivel(resultado: ResultadoBolas): boolean {
+  return resultado.bolas.length <= BOLAS_NA_MESA
+}
+
 export interface ResultadoBolas {
   readonly bolas: readonly BolaDetectada[]
   /** Indice da bola branca em `bolas`, ou null (escondida, encaçapada, fora da imagem). */
