@@ -6,6 +6,7 @@ import {
 } from '../nucleo/calibracao'
 import { CONFIG } from '../nucleo/config'
 import { comprimento, subtrai, type Vetor } from '../nucleo/fisica/geometria'
+import { calculaTelefone } from '../nucleo/fisica/telefone'
 import { calculaMira, type ContatoDoJogo } from '../nucleo/fisica/trajetoria'
 import { AssistenteCalibracao } from './calibracao/assistente'
 import { abrirArquivo, abrirJanela, type FonteDeQuadros } from './captura/fontes'
@@ -14,6 +15,7 @@ import {
   desenharMesa,
   desenharMira,
   desenharPontosCalibracao,
+  desenharTelefone,
 } from './desenho/desenho'
 import { parametrosAnalise } from '../nucleo/deteccao/analise'
 import { EstabilizadorMira } from '../nucleo/deteccao/estabilizaMira'
@@ -70,6 +72,8 @@ const estado = {
   /** Quando o mouse se mexeu pela ultima vez (performance.now). */
   mouseEm: 0,
   tabelas: CONFIG.tabelasPadrao as number,
+  /** Telefone (tecla T): continua a previsao quando a bola alvo bate em outra bola. */
+  telefone: true,
   debug: false,
   mesaParada: false,
   msWorker: 0,
@@ -376,6 +380,11 @@ window.addEventListener('keydown', (evento) => {
     case 'G':
       void alternarGravacao()
       break
+    case 't':
+    case 'T':
+      estado.telefone = !estado.telefone
+      avisar(estado.telefone ? 'Telefone ligado' : 'Telefone desligado')
+      break
     case 'v':
     case 'V':
       void alternarDemo()
@@ -425,7 +434,7 @@ function atualizarStatus(agora: number): void {
         : estado.origemMira === 'mouse'
           ? 'mira no mouse'
           : 'sem mira'
-  statusTabelas.textContent = `${estado.tabelas} ${estado.tabelas === 1 ? 'tabela' : 'tabelas'} | ${mira}`
+  statusTabelas.textContent = `${estado.tabelas} ${estado.tabelas === 1 ? 'tabela' : 'tabelas'}${estado.telefone ? ' | telefone' : ''} | ${mira}`
 
   // Girar a mira mexe na imagem, mas nao e bola rolando.
   const mirando = estado.origemMira === 'guia' || estado.origemMira === 'taco'
@@ -488,6 +497,12 @@ function desenharPrevisao(mesa: MesaEmPixels): void {
     ...(contato ? { contatoDoJogo: contato } : {}),
   })
   desenharMira(ctx, mesa, branca, resultado)
+  if (!estado.telefone) return
+  const telefone = calculaTelefone(mesa, resultado, obstaculos, {
+    tabelas: CONFIG.tabelasAlvo,
+    direcaoDoJogo: contato !== null,
+  })
+  if (telefone) desenharTelefone(ctx, mesa, telefone)
 }
 
 function quadro(agora: number): void {

@@ -18,6 +18,34 @@ export const CONFIG = {
     seguraMs: 250,
   },
 
+  /**
+   * Telefone (branca -> A -> B). Erros medidos contra a linha que o jogo desenha, em 284 contatos
+   * do teste5 e do teste6: centro detectado da bola com erro de 0,3 px (mediana) a 0,85 px (p90)
+   * de lado e ate ~1,8 px ao longo; direcao da bola alvo lida na linha do jogo com 0,2 a 0,9 grau.
+   */
+  telefone: {
+    /**
+     * Erro de posicao de cada bola na direcao que importa (de lado em relacao ao caminho de A), em
+     * raios: o p90 medido, 0,85 px com R = 10 px. So ele ja da ~2,4 graus de leque na batida cheia.
+     */
+    erroPosicao: 0.06,
+    /** Erro da direcao de A quando ela vem da linha do jogo e quando vem da conta, em graus. */
+    erroDirecaoJogoGraus: 0.5,
+    erroDirecaoContaGraus: 1.5,
+    /** Cosseno minimo do corte na conta da abertura (raspao: a abertura satura). */
+    corteMinimo: 0.25,
+    /** Abertura do leque (meia), em graus: nunca finge precisao melhor que 1 grau. */
+    aberturaMinimaGraus: 1,
+    aberturaMaximaGraus: 15,
+    /**
+     * Acima disto o caminho de B nao e desenhado, so o contato de A com B: num raspao o leque passa
+     * de 15 graus e a linha nao diz nada (teste5: metade dos telefones).
+     */
+    aberturaParaMostrarGraus: 8,
+    /** A e B a ate 2 raios mais isto (em fracao) contam como encostadas. */
+    folgaEncostadas: 0.15,
+  },
+
   mesaParada: {
     /** Fator de reducao da ROI antes de comparar frames. */
     escala: 0.125,

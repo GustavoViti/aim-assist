@@ -38,7 +38,7 @@ Outros comandos:
 2. **Calibrar (C)**: clique no canto superior esquerdo e no inferior direito da **área jogável** (onde a bola encosta na tabela, não na madeira), depois no centro de uma bola e na borda dela. Dê um nome à mesa (ex.: `londres`) e salve. Cada skin de mesa tem a sua calibração.
 3. A branca, as bolas e a guia do jogo são detectadas sozinhas. Sem guia, a mira segue o mouse; **B** posiciona a branca à mão.
 
-Teclas: `1`-`3` tabelas, `D` debug (área de rebote e caçapas), `G` grava a captura crua (para medir a leitura), `V` grava a demo (vídeo com as linhas, em MP4), `Espaço` pausa o vídeo, `Backspace` desfaz o último clique da calibração, `Esc` cancela, `F11` tela cheia.
+Teclas: `1`-`3` tabelas, `T` telefone (liga/desliga a previsão quando a bola alvo bate em outra; o leque mostra a incerteza), `D` debug (área de rebote e caçapas), `G` grava a captura crua (para medir a leitura), `V` grava a demo (vídeo com as linhas, em MP4), `Espaço` pausa o vídeo, `Backspace` desfaz o último clique da calibração, `Esc` cancela, `F11` tela cheia.
 
 ## Espelhar o iPhone (AirPlay)
 

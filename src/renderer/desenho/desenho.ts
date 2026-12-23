@@ -1,5 +1,7 @@
 import type { MesaEmPixels } from '../../nucleo/calibracao'
+import { CONFIG } from '../../nucleo/config'
 import type { Vetor } from '../../nucleo/fisica/geometria'
+import type { Telefone } from '../../nucleo/fisica/telefone'
 import type { ResultadoMira, Trajetoria } from '../../nucleo/fisica/trajetoria'
 
 const CORES = {
@@ -8,6 +10,9 @@ const CORES = {
   brancaDepois: '#7fdcff',
   alvo: '#ffd54a',
   alvoEncacapa: '#3ddc97',
+  telefone: '#ff9f43',
+  telefoneTalvez: '#ffd54a',
+  telefoneEntra: '#3ddc97',
   debug: '#ff4fd8',
   calibracao: '#3ddc97',
 } as const
@@ -147,4 +152,59 @@ export function desenharBolasDetectadas(
     ctx.stroke()
   }
   ctx.restore()
+}
+
+/**
+ * Telefone: caminho de B dentro de um leque que mostra quanto a direcao pode estar errada. Verde so
+ * quando o leque inteiro cai na caçapa; amarelo quando so a linha do meio cai.
+ */
+export function desenharTelefone(
+  ctx: CanvasRenderingContext2D,
+  mesa: MesaEmPixels,
+  telefone: Telefone,
+): void {
+  const espessura = Math.max(2, mesa.raio * 0.16)
+  const origem = telefone.trajetoria.pontos[0]
+  const naCacapa = telefone.trajetoria.fim === 'cacapa'
+  const cor = telefone.entra
+    ? CORES.telefoneEntra
+    : naCacapa
+      ? CORES.telefoneTalvez
+      : CORES.telefone
+
+  // Fantasma de A encostando em B.
+  ctx.save()
+  ctx.strokeStyle = CORES.alvo
+  ctx.lineWidth = espessura * 0.75
+  ctx.globalAlpha = 0.85
+  circulo(ctx, telefone.contato, mesa.raio)
+  ctx.stroke()
+  ctx.restore()
+  if (telefone.abertura > (CONFIG.telefone.aberturaParaMostrarGraus * Math.PI) / 180) return
+
+  // Leque: so o primeiro trecho das bordas (depois de uma tabela ele ja nao diz muito).
+  const [menos, mais] = telefone.bordas
+  const p1 = menos.pontos[1]
+  const p2 = mais.pontos[1]
+  if (origem && p1 && p2) {
+    ctx.save()
+    ctx.fillStyle = cor
+    ctx.globalAlpha = 0.18
+    ctx.beginPath()
+    ctx.moveTo(origem.x, origem.y)
+    ctx.lineTo(p1.x, p1.y)
+    ctx.lineTo(p2.x, p2.y)
+    ctx.closePath()
+    ctx.fill()
+    ctx.restore()
+  }
+
+  desenharTrajetoria(ctx, telefone.trajetoria, cor, espessura)
+
+  if (telefone.depoisA) {
+    ctx.save()
+    ctx.globalAlpha = 0.5
+    desenharTrajetoria(ctx, telefone.depoisA, CORES.alvo, espessura * 0.6)
+    ctx.restore()
+  }
 }
