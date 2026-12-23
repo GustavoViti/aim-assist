@@ -42,6 +42,12 @@ export const CONFIG = {
      * de 15 graus e a linha nao diz nada (teste5: metade dos telefones).
      */
     aberturaParaMostrarGraus: 8,
+    /**
+     * Tabelas de B. A fisica nao sabe a forca da tacada, e B chega fraca depois de duas batidas: no
+     * teste de telefone (f0063) a direcao de B errou 0,9 grau e o ponto na tabela bateu, mas a
+     * previsao seguia rebatendo ate a caçapa do outro lado e a bola parou no meio da mesa.
+     */
+    tabelas: 0,
     /** A e B a ate 2 raios mais isto (em fracao) contam como encostadas. */
     folgaEncostadas: 0.15,
   },

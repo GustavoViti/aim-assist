@@ -499,7 +499,7 @@ function desenharPrevisao(mesa: MesaEmPixels): void {
   desenharMira(ctx, mesa, branca, resultado)
   if (!estado.telefone) return
   const telefone = calculaTelefone(mesa, resultado, obstaculos, {
-    tabelas: CONFIG.tabelasAlvo,
+    tabelas: CONFIG.telefone.tabelas,
     direcaoDoJogo: contato !== null,
   })
   if (telefone) desenharTelefone(ctx, mesa, telefone)
