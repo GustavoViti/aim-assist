@@ -11,6 +11,11 @@ export interface CalibracaoNormalizada {
   readonly nome: string
   /** Area jogavel: a linha onde a bola encosta na tabela (nao a madeira). */
   readonly jogavel: Retangulo
+  /**
+   * Ajuste fino da borda onde o centro da bola rebate, em raios, para dentro da mesa. Medido
+   * contra o anel que o jogo desenha na tabela; so a fisica usa (o recorte da deteccao nao muda).
+   */
+  readonly ajusteRebote?: Retangulo
   /** Raio da bola como fracao da LARGURA do frame. */
   readonly raioBola: number
 }
@@ -86,11 +91,12 @@ export function mesaEmPixels(
   }
   const raio = calibracao.raioBola * larguraFrame
   // O centro da bola nunca chega na tabela visivel: ele para a 1 raio dela.
+  const ajuste = calibracao.ajusteRebote
   const rebote: Retangulo = {
-    x0: jogavel.x0 + raio,
-    y0: jogavel.y0 + raio,
-    x1: jogavel.x1 - raio,
-    y1: jogavel.y1 - raio,
+    x0: jogavel.x0 + raio * (1 + (ajuste?.x0 ?? 0)),
+    y0: jogavel.y0 + raio * (1 + (ajuste?.y0 ?? 0)),
+    x1: jogavel.x1 - raio * (1 + (ajuste?.x1 ?? 0)),
+    y1: jogavel.y1 - raio * (1 + (ajuste?.y1 ?? 0)),
   }
   return { jogavel, rebote, raio, cacapas: cacapasDaMesa(jogavel, raio) }
 }

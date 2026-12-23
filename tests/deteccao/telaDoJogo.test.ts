@@ -53,7 +53,9 @@ describe('calibracao automatica pela tela do jogo', () => {
     const fixture = validaCalibracao(
       JSON.parse(readFileSync(join(PASTA, 'calibracao.json'), 'utf8')),
     )
-    expect(fixture).toEqual(TELA_TREINO.calibracao)
+    // A embutida tem a mais o ajuste de rebote (so fisica); o resto tem que ser igual.
+    expect(fixture).not.toBeNull()
+    expect(TELA_TREINO.calibracao).toMatchObject(fixture ?? {})
   })
 
   it('acha a tela dentro da janela e as bolas batem com o gabarito', () => {

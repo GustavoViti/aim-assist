@@ -19,6 +19,9 @@ export const TELA_TREINO = {
     nome: 'treino',
     jogavel: { x0: 0.20423, y0: 0.22458, x1: 0.79577, y1: 0.8678 },
     raioBola: 0.0088,
+    // Medido no teste5 e no teste6 (60 anéis na tabela): sem isto, o anel do jogo na tabela de
+    // baixo ficava 0,12 raio acima da nossa borda, e na esquerda 0,05 raio para dentro.
+    ajusteRebote: { x0: 0.05, y0: 0.025, x1: 0.015, y1: 0.125 },
   },
 } as const satisfies { proporcao: number; calibracao: CalibracaoNormalizada }
 
@@ -112,5 +115,6 @@ export function calibracaoNaTela(
       y1: y(base.jogavel.y1),
     },
     raioBola: (base.raioBola * w) / larguraFrame,
+    ...(base.ajusteRebote ? { ajusteRebote: base.ajusteRebote } : {}),
   }
 }

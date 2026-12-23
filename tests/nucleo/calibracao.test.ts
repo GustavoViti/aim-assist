@@ -62,6 +62,19 @@ describe('mesaEmPixels', () => {
     expect(mesa.rebote.y1).toBeCloseTo(390)
   })
 
+  it('o ajuste de rebote move so a borda da fisica, para dentro', () => {
+    const ajustada = mesaEmPixels(
+      { ...valida, ajusteRebote: { x0: 0.1, y0: 0, x1: 0, y1: 0.5 } },
+      1000,
+      500,
+    )
+    expect(ajustada.rebote.x0).toBeCloseTo(111)
+    expect(ajustada.rebote.y1).toBeCloseTo(385)
+    expect(ajustada.rebote.y0).toBeCloseTo(110)
+    expect(ajustada.jogavel).toEqual(mesa.jogavel)
+    expect(ajustada.cacapas).toEqual(mesa.cacapas)
+  })
+
   it('tem 6 caçapas, com as do meio nos lados compridos', () => {
     expect(mesa.cacapas).toHaveLength(6)
     const meios = mesa.cacapas.slice(4).map((c) => c.centro)
