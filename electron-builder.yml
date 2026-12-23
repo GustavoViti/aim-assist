@@ -1,0 +1,11 @@
+# Gera o .exe: npm run dist (sai em dist/). Portatil: um arquivo so, sem instalador.
+appId: io.github.gustavoviti.aimassist
+productName: Assistente de Mira
+directories:
+  output: dist
+files:
+  - out/**
+  - package.json
+win:
+  target: portable
+  artifactName: assistente-de-mira-${version}.exe

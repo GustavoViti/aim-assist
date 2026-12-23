@@ -23,21 +23,22 @@ npm run dev        # abre o app com recarga automática
 
 Outros comandos:
 
-| Comando                       | O que faz                                                             |
-| ----------------------------- | --------------------------------------------------------------------- |
-| `npm test`                    | Testes do núcleo (física, calibração, estado da mesa)                 |
-| `npm run typecheck`           | TypeScript strict nos 4 ambientes (main, renderer, worker, núcleo)    |
-| `npm run lint`                | ESLint (inclui a proibição de estilo inline e o isolamento do núcleo) |
-| `npm run check`               | Tudo acima + Prettier                                                 |
-| `npm run build` / `npm start` | Build de produção e execução dele                                     |
+| Comando                       | O que faz                                                              |
+| ----------------------------- | ---------------------------------------------------------------------- |
+| `npm test`                    | Testes do núcleo (física, calibração, estado da mesa)                  |
+| `npm run typecheck`           | TypeScript strict nos 4 ambientes (main, renderer, worker, núcleo)     |
+| `npm run lint`                | ESLint (inclui a proibição de estilo inline e o isolamento do núcleo)  |
+| `npm run check`               | Tudo acima + Prettier                                                  |
+| `npm run build` / `npm start` | Build de produção e execução dele                                      |
+| `npm run dist`                | Gera `dist/assistente-de-mira-<versão>.exe` (portátil, sem instalador) |
 
 ## Como usar
 
 1. **Abrir video** (um `.mp4` gravado no iPhone, ou um print `.png`), ou escolher a janela do receptor AirPlay e clicar em **Capturar janela**.
 2. **Calibrar (C)**: clique no canto superior esquerdo e no inferior direito da **área jogável** (onde a bola encosta na tabela, não na madeira), depois no centro de uma bola e na borda dela. Dê um nome à mesa (ex.: `londres`) e salve. Cada skin de mesa tem a sua calibração.
-3. **B** e clique na bola branca. A mira segue o mouse. _(Por enquanto a branca e a mira são manuais; a detecção automática é a F4/F5 do backlog.)_
+3. A branca, as bolas e a guia do jogo são detectadas sozinhas. Sem guia, a mira segue o mouse; **B** posiciona a branca à mão.
 
-Teclas: `1`-`3` tabelas, `D` debug (área de rebote e caçapas), `Espaço` pausa o vídeo, `Backspace` desfaz o último clique da calibração, `Esc` cancela, `F11` tela cheia.
+Teclas: `1`-`3` tabelas, `D` debug (área de rebote e caçapas), `G` grava a captura crua (para medir a leitura), `V` grava a demo (vídeo com as linhas, em MP4), `Espaço` pausa o vídeo, `Backspace` desfaz o último clique da calibração, `Esc` cancela, `F11` tela cheia.
 
 ## Espelhar o iPhone (AirPlay)
 
