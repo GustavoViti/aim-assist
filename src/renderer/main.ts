@@ -18,7 +18,7 @@ import {
 import { parametrosAnalise } from '../nucleo/deteccao/analise'
 import { EstabilizadorMira } from '../nucleo/deteccao/estabilizaMira'
 import { achaTelaDoJogo, calibracaoNaTela, TELA_TREINO } from '../nucleo/deteccao/telaDoJogo'
-import { GravadorCaptura, salvarArquivo } from './captura/gravacao'
+import { carimbo, gravadorCaptura, GravadorDemo, salvarArquivo } from './captura/gravacao'
 import { ClientePipeline, type Deteccao } from './pipeline/cliente'
 import { pontoNoFrame } from './tela/coordenadas'
 import { elemento, mostrar } from './tela/dom'
@@ -87,7 +87,8 @@ function avisar(texto: string): void {
 }
 
 const estabilizador = new EstabilizadorMira(CONFIG.mira)
-const gravador = new GravadorCaptura()
+const gravador = gravadorCaptura()
+const demo = new GravadorDemo()
 
 /** G: grava a captura crua (sem o desenho do app), para medir a leitura da mira depois. */
 async function alternarGravacao(): Promise<void> {
@@ -97,10 +98,7 @@ async function alternarGravacao(): Promise<void> {
       avisar('Gravacao vazia')
       return
     }
-    const agora = new Date()
-    const dois = (n: number): string => String(n).padStart(2, '0')
-    const carimbo = `${agora.getFullYear()}${dois(agora.getMonth() + 1)}${dois(agora.getDate())}-${dois(agora.getHours())}${dois(agora.getMinutes())}${dois(agora.getSeconds())}`
-    salvarArquivo(video, `captura-${carimbo}.webm`)
+    salvarArquivo(video, `captura-${carimbo()}.${gravador.extensao}`)
     avisar('Gravacao parada: escolha onde salvar')
     return
   }
@@ -115,6 +113,30 @@ async function alternarGravacao(): Promise<void> {
   }
   gravador.iniciar(stream)
   avisar('Gravando a captura crua: aperte G para parar')
+}
+
+/** V: grava a demo, o video com as linhas do app por cima, para mandar aos amigos. */
+async function alternarDemo(): Promise<void> {
+  if (demo.gravando) {
+    const video = await demo.parar()
+    if (!video) {
+      avisar('Demo vazia')
+      return
+    }
+    salvarArquivo(video, `demo-${carimbo()}.${demo.extensao}`)
+    avisar('Demo parada: escolha onde salvar')
+    return
+  }
+  const fonte = estado.fonte
+  if (!fonte?.pronta()) {
+    avisar('Abra a janela do AirPlay antes de gravar a demo')
+    return
+  }
+  if (!demo.iniciar(fonte.largura(), fonte.altura())) {
+    avisar('Nao consegui gravar a demo')
+    return
+  }
+  avisar('Gravando a demo: aperte V para parar')
 }
 
 const pipeline = new ClientePipeline((resultado) => {
@@ -145,6 +167,7 @@ async function trocarFonte(abrir: () => Promise<FonteDeQuadros>): Promise<boolea
     const nova = await abrir()
     // A gravacao e da fonte antiga: salva antes de fechar o stream dela.
     if (gravador.gravando) await alternarGravacao()
+    if (demo.gravando) await alternarDemo()
     estado.fonte?.fechar()
     estado.fonte = nova
     estado.branca = null
@@ -353,6 +376,10 @@ window.addEventListener('keydown', (evento) => {
     case 'G':
       void alternarGravacao()
       break
+    case 'v':
+    case 'V':
+      void alternarDemo()
+      break
     case 'Backspace':
       if (estado.modo === 'calibrando') {
         estado.assistente?.desfazer()
@@ -386,7 +413,7 @@ function atualizarStatus(agora: number): void {
   if (agora - inicioSegundo >= 1000) {
     const resolucao = estado.fonte ? `${estado.fonte.largura()}x${estado.fonte.altura()} | ` : ''
     const t = estado.tempos
-    statusFps.textContent = `${gravador.gravando ? 'GRAVANDO | ' : ''}${resolucao}${quadrosNoSegundo} fps | total ${estado.msPipeline.toFixed(0)} ms (bitmap ${t.bitmap.toFixed(0)}, leitura ${t.leitura.toFixed(0)}, mira ${t.mira.toFixed(0)}, bolas ${t.bolas.toFixed(0)})`
+    statusFps.textContent = `${gravador.gravando ? 'GRAVANDO | ' : ''}${demo.gravando ? 'DEMO | ' : ''}${resolucao}${quadrosNoSegundo} fps | total ${estado.msPipeline.toFixed(0)} ms (bitmap ${t.bitmap.toFixed(0)}, leitura ${t.leitura.toFixed(0)}, mira ${t.mira.toFixed(0)}, bolas ${t.bolas.toFixed(0)})`
     quadrosNoSegundo = 0
     inicioSegundo = agora
   }
@@ -480,7 +507,19 @@ function quadro(agora: number): void {
   }
   // O video aparece por baixo (camada propria); aqui so o desenho do quadro anterior sai.
   ctx.clearRect(0, 0, largura, altura)
+  try {
+    desenharQuadro(agora, fonte, largura, altura)
+  } finally {
+    demo.compoe(fonte.elemento, tela)
+  }
+}
 
+function desenharQuadro(
+  agora: number,
+  fonte: FonteDeQuadros,
+  largura: number,
+  altura: number,
+): void {
   if (estado.autoAte > 0 && estado.modo === 'normal' && agora >= estado.proximaTentativaAuto) {
     if (agora > estado.autoAte) {
       estado.autoAte = 0
