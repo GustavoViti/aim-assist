@@ -1,4 +1,5 @@
 import { CONFIG } from './config'
+import { type ModeloFeltro } from './imagem/cor'
 import type { Retangulo, Vetor } from './fisica/geometria'
 import type { Cacapa, Mesa } from './fisica/trajetoria'
 
@@ -9,6 +10,8 @@ import type { Cacapa, Mesa } from './fisica/trajetoria'
 export interface CalibracaoNormalizada {
   readonly versao: 1
   readonly nome: string
+  /** Cor do feltro, quando calibrada manualmente. Ausente = estimacao automatica por quadro. */
+  readonly feltro?: ModeloFeltro
   /** Area jogavel: a linha onde a bola encosta na tabela (nao a madeira). */
   readonly jogavel: Retangulo
   /**
@@ -47,7 +50,38 @@ export function validaCalibracao(dado: unknown): CalibracaoNormalizada | null {
   if (!numeroEntre(x1, 0, 1) || !numeroEntre(y1, 0, 1)) return null
   if (x0 >= x1 || y0 >= y1) return null
   if (!numeroEntre(c['raioBola'], 0.001, 0.1)) return null
-  return { versao: 1, nome: c['nome'], jogavel: { x0, y0, x1, y1 }, raioBola: c['raioBola'] }
+  const feltro = c['feltro'] as ModeloFeltro | undefined
+  if (feltro !== undefined) {
+    const f = feltro as unknown as Record<string, unknown>
+    const matiz = f['matiz']
+    const tolerancia = f['tolerancia']
+    const saturacaoMinima = f['saturacaoMinima']
+    const valorMinimo = f['valorMinimo']
+    const feltroValido =
+      typeof matiz === 'number' &&
+      Number.isFinite(matiz) &&
+      matiz >= 0 &&
+      matiz <= 360 &&
+      typeof tolerancia === 'number' &&
+      Number.isFinite(tolerancia) &&
+      tolerancia > 0 &&
+      typeof saturacaoMinima === 'number' &&
+      Number.isFinite(saturacaoMinima) &&
+      saturacaoMinima >= 0 &&
+      saturacaoMinima <= 1 &&
+      typeof valorMinimo === 'number' &&
+      Number.isFinite(valorMinimo) &&
+      valorMinimo >= 0 &&
+      valorMinimo <= 1
+    if (!feltroValido) return null
+  }
+  return {
+    versao: 1,
+    nome: c['nome'],
+    jogavel: { x0, y0, x1, y1 },
+    raioBola: c['raioBola'],
+    ...(feltro !== undefined ? { feltro } : {}),
+  }
 }
 
 /** Seis caçapas: quatro cantos e duas no meio dos lados compridos. */

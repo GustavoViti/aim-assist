@@ -1,4 +1,5 @@
 import { mesaEmPixels, type CalibracaoNormalizada } from '../calibracao'
+import type { ModeloFeltro } from '../imagem/cor'
 import type { Retangulo, Vetor } from '../fisica/geometria'
 import { recorta, reduz, type ImagemRGBA } from '../imagem/imagem'
 import type { OpcoesDeteccaoBolas } from './bolas'
@@ -18,11 +19,15 @@ export interface ParametrosAnalise {
 /**
  * Converte a calibracao em parametros de analise. O app (worker) e os testes usam isto, para que
  * os dois analisem exatamente o mesmo recorte na mesma escala.
+ *
+ * @param feltro Cor do feltro para usar na deteccao. Ausente = estimacao automatica por quadro
+ *   (estimaFeltro), preservando o comportamento atual.
  */
 export function parametrosAnalise(
   calibracao: CalibracaoNormalizada,
   larguraFrame: number,
   alturaFrame: number,
+  feltro?: ModeloFeltro,
 ): ParametrosAnalise {
   const mesa = mesaEmPixels(calibracao, larguraFrame, alturaFrame)
   const roi: Retangulo = {
@@ -46,6 +51,7 @@ export function parametrosAnalise(
         centro: paraAnalise(c.centro),
         raio: (c.raioCaptura * 0.8) / fator,
       })),
+      ...(feltro !== undefined ? { feltro } : {}),
     },
   }
 }

@@ -93,6 +93,16 @@ function registrarIpc(): void {
     CANAIS.listarCalibracoes,
     protegido(() => calibracoes.listar()),
   )
+  ipcMain.handle(
+    CANAIS.excluirCalibracao,
+    protegido((nome: unknown) => calibracoes.excluir(typeof nome === 'string' ? nome : '')),
+  )
+  ipcMain.handle(
+    CANAIS.renomearCalibracao,
+    protegido((de: unknown, para: unknown) =>
+      calibracoes.renomear(typeof de === 'string' ? de : '', typeof para === 'string' ? para : ''),
+    ),
+  )
 }
 
 function configurarSessao(): void {

@@ -363,6 +363,51 @@ select {
   backdrop-filter: blur(6px);
 }
 
+.painel + .painel {
+  top: 130px;
+}
+
+.lupa {
+  position: absolute;
+  pointer-events: none;
+  border: 2px solid var(--destaque);
+  border-radius: 50%;
+  background: #000;
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.3),
+    0 0 12px rgba(61, 220, 151, 0.6);
+  display: none;
+}
+
+.lupa.visivel {
+  display: block;
+}
+
+.selecao {
+  position: absolute;
+  pointer-events: none;
+  border: 2px dashed var(--destaque);
+  background: rgba(61, 220, 151, 0.15);
+  display: none;
+}
+
+.selecao.visivel {
+  display: block;
+}
+
+.amostra-cor {
+  width: 48px;
+  height: 48px;
+  border: 2px solid var(--borda);
+  border-radius: var(--raio);
+  background: #161c1a;
+  margin-top: 6px;
+}
+
+.amostra-cor.confirmada {
+  box-shadow: 0 0 0 3px var(--destaque);
+}
+
 .instrucao {
   margin: 0;
 }

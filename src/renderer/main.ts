@@ -18,6 +18,8 @@ import {
   desenharTelefone,
 } from './desenho/desenho'
 import { parametrosAnalise } from '../nucleo/deteccao/analise'
+import { type ImagemRGBA } from '../nucleo/imagem/imagem'
+import { ContaGotas } from './calibracao/contaGotas'
 import { EstabilizadorMira } from '../nucleo/deteccao/estabilizaMira'
 import { achaTelaDoJogo, calibracaoNaTela, TELA_TREINO } from '../nucleo/deteccao/telaDoJogo'
 import { carimbo, gravadorCaptura, GravadorDemo, salvarArquivo } from './captura/gravacao'
@@ -49,18 +51,43 @@ const btnTabelas = elemento('btn-tabelas', HTMLButtonElement)
 const btnTelefone = elemento('btn-telefone', HTMLButtonElement)
 const btnDebug = elemento('btn-debug', HTMLButtonElement)
 const painelAtalhos = elemento('painel-atalhos', HTMLElement)
+const btnCalibrarCor = elemento('btn-calibrar-cor', HTMLButtonElement)
+const btnCalibrarCorAuto = elemento('btn-calibrar-cor-auto', HTMLButtonElement)
+const painelCor = elemento('painel-cor', HTMLElement)
+const btnCorAuto = elemento('btn-cor-auto', HTMLButtonElement)
+const btnCorMascara = elemento('btn-cor-mascara', HTMLButtonElement)
+const btnCorSalvar = elemento('btn-cor-salvar', HTMLButtonElement)
+const btnCorAplicar = elemento('btn-cor-aplicar', HTMLButtonElement)
+const btnCorLimpar = elemento('btn-cor-limpar', HTMLButtonElement)
+const btnCorFechar = elemento('btn-cor-fechar', HTMLButtonElement)
+const inputMatiz = elemento('input-matiz', HTMLInputElement)
+const inputTolerancia = elemento('input-tolerancia', HTMLInputElement)
+const inputSaturacao = elemento('input-saturacao', HTMLInputElement)
+const inputValor = elemento('input-valor', HTMLInputElement)
+const valorMatiz = elemento('valor-matiz', HTMLSpanElement)
+const valorTolerancia = elemento('valor-tolerancia', HTMLSpanElement)
+const valorSaturacao = elemento('valor-saturacao', HTMLSpanElement)
+const valorValor = elemento('valor-valor', HTMLSpanElement)
+const statusCor = elemento('status-cor', HTMLDivElement)
+const amostraCor = elemento('amostra-cor', HTMLDivElement)
+const canvasCor = elemento('canvas-cor', HTMLCanvasElement)
 
 const contexto = tela.getContext('2d')
 if (contexto === null) throw new Error('Canvas 2D indisponivel')
 const ctx = contexto
 
-type Modo = 'normal' | 'calibrando' | 'posicionandoBranca'
+type Modo = 'normal' | 'calibrando' | 'posicionandoBranca' | 'calibrandoCor'
 
 const estado = {
   fonte: null as FonteDeQuadros | null,
   calibracao: null as CalibracaoNormalizada | null,
   modo: 'normal' as Modo,
   assistente: null as AssistenteCalibracao | null,
+  contaGotas: null as ContaGotas | null,
+  /** Cor de feltro ja confirmada pelo usuario (apos clicar Aplicar cor). */
+  corConfirmada: false,
+  /** Fração da imagem classificada como feltro (0 a 1), para validar a calibracao. */
+  coberturaFeltro: 0,
   /** Branca posicionada a mao (tecla B). Tem prioridade sobre a detectada; Esc limpa. */
   branca: null as Vetor | null,
   deteccao: null as Deteccao | null,
@@ -291,6 +318,23 @@ async function salvarCalibracao(): Promise<void> {
  */
 let leitor: OffscreenCanvasRenderingContext2D | null = null
 
+/**
+ * Lê os pixels RGBA de uma fonte (video/imagem) num OffscreenCanvas.
+ * Reusa o mesmo canvas offscreen para não sair da GPU desnecessariamente.
+ */
+function lerFramePixels(fonte: FonteDeQuadros): ImagemRGBA {
+  const elemento = fonte.elemento
+  const largura = fonte.largura()
+  const altura = fonte.altura()
+  if (!leitor || leitor.canvas.width !== largura || leitor.canvas.height !== altura) {
+    leitor = new OffscreenCanvas(largura, altura).getContext('2d', { willReadFrequently: true })
+    if (leitor === null) throw new Error('OffscreenCanvas indisponível')
+  }
+  leitor.drawImage(elemento, 0, 0, largura, altura)
+  const { data } = leitor.getImageData(0, 0, largura, altura)
+  return { largura, altura, dados: data }
+}
+
 /** Acha a tela do jogo no quadro atual e encaixa nela a calibracao do modo treino. */
 async function calibrarAutomatico(silencioso: boolean): Promise<boolean> {
   const fonte = estado.fonte
@@ -346,6 +390,199 @@ elemento('btn-salvar-calibracao', HTMLButtonElement).addEventListener('click', (
 })
 elemento('btn-cancelar-calibracao', HTMLButtonElement).addEventListener('click', encerrarCalibracao)
 
+// ---------- Conta-gotas (calibracao de cor) ----------
+
+function ativarContaGotas(): void {
+  if (!estado.fonte) return
+  estado.modo = 'calibrandoCor'
+  estado.contaGotas = new ContaGotas()
+  estado.contaGotas.ativar()
+  if (estado.fonte.elemento instanceof HTMLVideoElement) estado.fonte.elemento.pause()
+  atualizarPainelCor()
+}
+
+function desativarContaGotas(): void {
+  estado.modo = 'normal'
+  estado.contaGotas?.desativar()
+  estado.contaGotas = null
+  estado.corConfirmada = false
+  amostraCor.classList.remove('confirmada')
+  mostrar(painelCor, false)
+}
+
+function hsvParaRgb(h: number, s: number, v: number): { r: number; g: number; b: number } {
+  const c = v * s
+  const x = c * (1 - Math.abs(((h / 60) % 2) - 1))
+  const m = v - c
+  let r: number
+  let g: number
+  let b: number
+  if (h >= 0 && h < 60) [r, g, b] = [c, x, 0]
+  else if (h < 120) [r, g, b] = [x, c, 0]
+  else if (h < 180) [r, g, b] = [0, c, x]
+  else if (h < 240) [r, g, b] = [0, x, c]
+  else if (h < 300) [r, g, b] = [x, 0, c]
+  else [r, g, b] = [c, 0, x]
+  return {
+    r: Math.round((r + m) * 255),
+    g: Math.round((g + m) * 255),
+    b: Math.round((b + m) * 255),
+  }
+}
+
+function desenharAmostraCor(h: number, s: number, v: number): void {
+  const ctx = canvasCor.getContext('2d')
+  if (!ctx) return
+  const { r, g, b } = hsvParaRgb(h, s, v)
+  ctx.fillStyle = `rgb(${r}, ${g}, ${b})`
+  ctx.fillRect(0, 0, canvasCor.width, canvasCor.height)
+}
+
+function atualizarPainelCor(): void {
+  const conta = estado.contaGotas
+  mostrar(painelCor, conta !== null && conta.ativo)
+  if (!conta) return
+  const f = conta.estado.feltro
+  const ehAutomatico = conta.estado.modoAutomatico
+  mostrar(btnCorAuto, !ehAutomatico)
+  btnCorMascara.textContent = conta.estado.mascaraVisivel ? 'Esconder mascara' : 'Mostrar mascara'
+  if (f) {
+    inputMatiz.value = String(Math.round(f.matiz))
+    inputTolerancia.value = String(Math.round(f.tolerancia))
+    inputSaturacao.value = String(f.saturacaoMinima)
+    inputValor.value = String(f.valorMinimo)
+    valorMatiz.textContent = String(Math.round(f.matiz))
+    valorTolerancia.textContent = String(Math.round(f.tolerancia))
+    valorSaturacao.textContent = String(f.saturacaoMinima)
+    valorValor.textContent = String(f.valorMinimo)
+    desenharAmostraCor(f.matiz, f.saturacaoMinima, f.valorMinimo)
+    amostraCor.classList.toggle('confirmada', estado.corConfirmada)
+  }
+  const amostras = conta.estado.amostras
+  const n = conta.estado.numCliques
+  if (amostras.length > 0) {
+    const totalUsados = amostras.reduce((s, a) => s + a.usados, 0)
+    const totalPixels = amostras.reduce((s, a) => s + a.total, 0)
+    const totalDescartados = amostras.reduce((s, a) => s + a.descartados, 0)
+    statusCor.textContent = `${n} clique${n > 1 ? 's' : ''}: ${totalUsados}/${totalPixels} pixels, ${totalDescartados} descartados`
+  } else {
+    statusCor.textContent = 'Clique no feltro para amostrar a cor (regiao de 16x16 ao redor).'
+  }
+  if (estado.coberturaFeltro > 0) {
+    statusCor.textContent += ` | cobertura da mesa: ${(estado.coberturaFeltro * 100).toFixed(0)}%`
+  }
+}
+
+btnCalibrarCor.addEventListener('click', ativarContaGotas)
+btnCorAuto.addEventListener('click', () => {
+  estado.contaGotas?.usarEstimacaoAutomatica()
+  atualizarPainelCor()
+})
+btnCorMascara.addEventListener('click', () => {
+  estado.contaGotas?.alternarMascara()
+  atualizarPainelCor()
+})
+btnCorFechar.addEventListener('click', desativarContaGotas)
+
+btnCalibrarCorAuto.addEventListener('click', () => {
+  if (!estado.fonte) return
+  estado.modo = 'calibrandoCor'
+  estado.contaGotas = new ContaGotas()
+  estado.contaGotas.ativar()
+  if (estado.fonte.elemento instanceof HTMLVideoElement) estado.fonte.elemento.pause()
+  const amostra = estado.contaGotas.aplicarEstimativaAutomatica(lerFramePixels(estado.fonte))
+  if (!amostra) {
+    estado.contaGotas.desativar()
+    estado.contaGotas = null
+    estado.modo = 'normal'
+    avisar('Nao achei o feltro: selecione a regiao a mao (M) ou verifique a iluminacao.')
+    return
+  }
+  mostrar(painelCor, true)
+  atualizarPainelCor()
+  avisar('Cor da mesa detectada automaticamente. Confirme a cor e salve.')
+})
+
+btnCorAplicar.addEventListener('click', () => {
+  const conta = estado.contaGotas
+  if (!conta) return
+  const f = conta.estado.feltro
+  if (!f) {
+    avisar('Nao ha cor de feltro para aplicar.')
+    return
+  }
+  estado.corConfirmada = true
+  amostraCor.classList.add('confirmada')
+  atualizarPainelCor()
+  avisar('Cor confirmada. Agora salve o perfil.')
+})
+
+btnCorLimpar.addEventListener('click', () => {
+  const conta = estado.contaGotas
+  if (!conta) return
+  conta.limparSelecao()
+  estado.corConfirmada = false
+  amostraCor.classList.remove('confirmada')
+  atualizarPainelCor()
+  avisar('Cliques limpos. Clique no feltro novamente.')
+})
+
+btnCorSalvar.addEventListener('click', async () => {
+  const conta = estado.contaGotas
+  if (!conta) return
+  if (!estado.corConfirmada) {
+    avisar('Confirme a cor clicando em Aplicar cor antes de salvar.')
+    return
+  }
+  const nome = nomeCalibracao.value.trim().toLowerCase()
+  if (!nomeDeCalibracaoValido(nome)) {
+    instrucaoCalibracao.textContent = 'Nome invalido: use letras minusculas, numeros e hifen.'
+    return
+  }
+  const base = estado.calibracao
+  if (!base) {
+    avisar('Carregue uma calibracao de mesa primeiro antes de salvar o perfil de cor.')
+    return
+  }
+  const feltro = conta.estado.feltro
+  if (!feltro) {
+    avisar('Nao ha cor de feltro para salvar.')
+    return
+  }
+  const cobertura = estado.coberturaFeltro
+  if (cobertura < 0.05 || cobertura > 0.95) {
+    avisar(
+      `Calibracao invalida: a mascara cobre ${(cobertura * 100).toFixed(0)}% da imagem. Ajuste H/S/V ou selecione outra regiao.`,
+    )
+    return
+  }
+  await window.api.salvarCalibracao({
+    ...base,
+    nome,
+    feltro,
+  })
+  desativarContaGotas()
+  await atualizarCalibracoes(nome)
+  avisar('Perfil de cor salvo.')
+})
+
+function atualizarInputsCor(): void {
+  const conta = estado.contaGotas
+  if (!conta) return
+  conta.setMatiz(Number(inputMatiz.value))
+  conta.setTolerancia(Number(inputTolerancia.value))
+  conta.setSaturacaoMinima(Number(inputSaturacao.value))
+  conta.setValorMinimo(Number(inputValor.value))
+  estado.corConfirmada = false
+  amostraCor.classList.remove('confirmada')
+  atualizarPainelCor()
+}
+
+inputMatiz.addEventListener('change', atualizarInputsCor)
+inputTolerancia.addEventListener('change', atualizarInputsCor)
+inputSaturacao.addEventListener('change', atualizarInputsCor)
+inputValor.addEventListener('change', atualizarInputsCor)
+
 // ---------- Mouse e teclado ----------
 
 tela.addEventListener('mousemove', (evento) => {
@@ -361,6 +598,13 @@ tela.addEventListener('click', (evento) => {
   if (estado.modo === 'calibrando' && estado.assistente) {
     estado.assistente.clicar(p)
     atualizarPainelCalibracao()
+  } else if (estado.modo === 'calibrandoCor' && estado.contaGotas) {
+    const conta = estado.contaGotas
+    const fonte = estado.fonte
+    if (conta && fonte) {
+      const amostra = conta.clicar(p, lerFramePixels(fonte))
+      if (amostra) atualizarPainelCor()
+    }
   } else if (estado.modo === 'posicionandoBranca') {
     estado.branca = p
     estado.modo = 'normal'
@@ -401,6 +645,10 @@ window.addEventListener('keydown', (evento) => {
     case 'C':
       iniciarCalibracao()
       break
+    case 'm':
+    case 'M':
+      ativarContaGotas()
+      break
     case 'd':
     case 'D':
       estado.debug = !estado.debug
@@ -422,10 +670,16 @@ window.addEventListener('keydown', (evento) => {
       if (estado.modo === 'calibrando') {
         estado.assistente?.desfazer()
         atualizarPainelCalibracao()
+      } else if (estado.modo === 'calibrandoCor' && estado.contaGotas) {
+        estado.contaGotas.desfazerUltima()
+        estado.corConfirmada = false
+        amostraCor.classList.remove('confirmada')
+        atualizarPainelCor()
       }
       break
     case 'Escape':
       if (estado.modo === 'calibrando') encerrarCalibracao()
+      else if (estado.modo === 'calibrandoCor') desativarContaGotas()
       else estado.branca = null
       estado.modo = 'normal'
       break
@@ -558,6 +812,108 @@ function desenharPrevisao(mesa: MesaEmPixels): void {
   if (telefone) desenharTelefone(ctx, mesa, telefone)
 }
 
+/**
+ * Desenha o overlay do conta-gotas: máscara de segmento do feltro, retângulo de seleção
+ * e lupa acompanhando o cursor. Só é chamado no modo 'calibrandoCor'.
+ */
+function desenharContaGotas(
+  ctx: CanvasRenderingContext2D,
+  conta: ContaGotas,
+  largura: number,
+  altura: number,
+): void {
+  const e = conta.estado
+  const fonte = estado.fonte
+  if (!fonte) return
+  const frame = lerFramePixels(fonte)
+
+  // Cobertura de feltro: fração da imagem classificada como feltro (feedback de validacao).
+  if (e.feltro) {
+    estado.coberturaFeltro = conta.coberturaFeltro(frame, e.feltro)
+  }
+
+  // Máscara de segmento do feltro (1 = feltro, verde translúcido).
+  if (e.mascaraVisivel && e.feltro) {
+    const mascara = conta.mascara(frame, e.feltro)
+    const id = ctx.createImageData(mascara.largura, mascara.altura)
+    const dados = id.data
+    const m = mascara.dados
+    for (let i = 0; i < m.length; i++) {
+      const base = i * 4
+      if (m[i] === 1) {
+        dados[base] = 61
+        dados[base + 1] = 220
+        dados[base + 2] = 151
+        dados[base + 3] = 60
+      } else {
+        dados[base] = 0
+        dados[base + 1] = 0
+        dados[base + 2] = 0
+        dados[base + 3] = 0
+      }
+    }
+    ctx.save()
+    ctx.putImageData(id, 0, 0)
+    ctx.restore()
+  }
+
+  // Retângulo de seleção da região amostrada.
+  const regiao = e.regiao
+  if (regiao) {
+    ctx.save()
+    ctx.strokeStyle = '#3ddc97'
+    ctx.lineWidth = 2
+    ctx.setLineDash([6, 4])
+    ctx.strokeRect(regiao.x0, regiao.y0, regiao.x1 - regiao.x0, regiao.y1 - regiao.y0)
+    ctx.setLineDash([])
+    ctx.restore()
+  }
+
+  // Lupa acompanhando o cursor (zoom 4x).
+  const mouse = estado.mouse
+  if (mouse) {
+    const tamanhoLupa = 120
+    const zoom = 4
+    const raioAmostra = tamanhoLupa / (2 * zoom)
+    const sx = Math.max(0, Math.min(largura - raioAmostra * 2, mouse.x - raioAmostra))
+    const sy = Math.max(0, Math.min(altura - raioAmostra * 2, mouse.y - raioAmostra))
+    const dx = mouse.x - tamanhoLupa / 2
+    const dy = mouse.y - tamanhoLupa / 2
+
+    ctx.save()
+    ctx.beginPath()
+    ctx.arc(mouse.x, mouse.y, tamanhoLupa / 2, 0, Math.PI * 2)
+    ctx.clip()
+    ctx.drawImage(
+      fonte.elemento,
+      sx,
+      sy,
+      raioAmostra * 2,
+      raioAmostra * 2,
+      dx,
+      dy,
+      tamanhoLupa,
+      tamanhoLupa,
+    )
+    ctx.strokeStyle = '#3ddc97'
+    ctx.lineWidth = 3
+    ctx.stroke()
+    ctx.restore()
+
+    // Centro (crosshair).
+    ctx.save()
+    ctx.strokeStyle = '#3ddc97'
+    ctx.lineWidth = 2
+    ctx.beginPath()
+    ctx.moveTo(mouse.x - 6, mouse.y)
+    ctx.lineTo(mouse.x + 6, mouse.y)
+    ctx.moveTo(mouse.x, mouse.y - 6)
+    ctx.lineTo(mouse.x, mouse.y + 6)
+    ctx.stroke()
+    ctx.restore()
+  }
+}
+
 function quadro(agora: number): void {
   requestAnimationFrame(quadro)
   atualizarStatus(agora)
@@ -601,13 +957,20 @@ function desenharQuadro(
   }
 
   const mesa = estado.calibracao ? mesaEmPixels(estado.calibracao, largura, altura) : null
+  const conta = estado.contaGotas
+  const feltro =
+    conta && !conta.estado.modoAutomatico ? (conta.estado.feltro ?? undefined) : undefined
   const parametros = estado.calibracao
-    ? parametrosAnalise(estado.calibracao, largura, altura)
+    ? parametrosAnalise(estado.calibracao, largura, altura, feltro)
     : null
   pipeline.enviar(fonte.elemento, largura, altura, parametros)
 
   if (estado.modo === 'calibrando' && estado.assistente) {
     desenharPontosCalibracao(ctx, estado.assistente.pontosMarcados, largura)
+    return
+  }
+  if (estado.modo === 'calibrandoCor' && conta) {
+    desenharContaGotas(ctx, conta, largura, altura)
     return
   }
   if (!mesa) return

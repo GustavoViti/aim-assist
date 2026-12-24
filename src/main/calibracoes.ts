@@ -1,4 +1,4 @@
-import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
+import { access, mkdir, readdir, readFile, rename, unlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import {
   nomeDeCalibracaoValido,
@@ -44,6 +44,36 @@ export class RepositorioCalibracoes {
         .sort()
     } catch {
       return []
+    }
+  }
+
+  async excluir(nome: string): Promise<boolean> {
+    if (!nomeDeCalibracaoValido(nome)) return false
+    try {
+      await unlink(this.caminho(nome))
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  async renomear(de: string, para: string): Promise<boolean> {
+    if (!nomeDeCalibracaoValido(de) || !nomeDeCalibracaoValido(para)) return false
+    if (de === para) return true
+    const origem = this.caminho(de)
+    const destino = this.caminho(para)
+    try {
+      // Garante que o destino nao existe para nao sobrescrever outro perfil.
+      await access(destino)
+      return false
+    } catch {
+      // destino nao existe: prossegue com a renomeacao
+    }
+    try {
+      await rename(origem, destino)
+      return true
+    } catch {
+      return false
     }
   }
 }

@@ -35,7 +35,7 @@ export function matiz(r: number, g: number, b: number): number {
   return h < 0 ? h + 360 : h
 }
 
-function distanciaMatiz(a: number, b: number): number {
+export function distanciaMatiz(a: number, b: number): number {
   const d = Math.abs(a - b) % 360
   return d > 180 ? 360 - d : d
 }

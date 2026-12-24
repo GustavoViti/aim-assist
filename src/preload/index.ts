@@ -7,6 +7,8 @@ const api: ApiMira = {
   salvarCalibracao: (calibracao) => ipcRenderer.invoke(CANAIS.salvarCalibracao, calibracao),
   lerCalibracao: (nome) => ipcRenderer.invoke(CANAIS.lerCalibracao, nome),
   listarCalibracoes: () => ipcRenderer.invoke(CANAIS.listarCalibracoes),
+  excluirCalibracao: (nome) => ipcRenderer.invoke(CANAIS.excluirCalibracao, nome),
+  renomearCalibracao: (de, para) => ipcRenderer.invoke(CANAIS.renomearCalibracao, de, para),
 }
 
 contextBridge.exposeInMainWorld('api', api)

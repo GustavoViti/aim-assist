@@ -44,6 +44,8 @@
         </select>
         <button id="btn-calibrar-auto" type="button">Calibrar auto (A)</button>
         <button id="btn-calibrar" type="button" class="secundario">Manual (C)</button>
+        <button id="btn-calibrar-cor" type="button" class="secundario">Cor (M)</button>
+        <button id="btn-calibrar-cor-auto" type="button" class="secundario">Cor auto</button>
       </div>
 
       <div class="grupo" data-rotulo="Previsão">
@@ -90,6 +92,41 @@
       <button id="btn-cancelar-calibracao" type="button" class="secundario">Cancelar (Esc)</button>
     </section>
 
+    <section id="painel-cor" class="painel oculto" aria-live="polite">
+      <div class="grupo">
+        <label>Feltro (conta-gotas)</label>
+        <button id="btn-cor-auto" type="button" class="secundario">Automatico</button>
+        <button id="btn-cor-mascara" type="button" class="secundario">Mascarar</button>
+        <button id="btn-cor-limpar" type="button" class="secundario">Limpar cliques</button>
+        <button id="btn-cor-salvar" type="button">Salvar perfil</button>
+        <button id="btn-cor-fechar" type="button" class="secundario">Fechar (Esc)</button>
+      </div>
+      <div class="grupo">
+        <label>Matiz <span id="valor-matiz">0</span>&#176;</label>
+        <input id="input-matiz" type="number" min="0" max="360" value="195" />
+      </div>
+      <div class="grupo">
+        <label>Tolerancia <span id="valor-tolerancia">0</span>&#176;</label>
+        <input id="input-tolerancia" type="number" min="1" max="90" value="12" />
+      </div>
+      <div class="grupo">
+        <label>Saturacao min. <span id="valor-saturacao">0</span></label>
+        <input id="input-saturacao" type="number" min="0" max="1" step="0.01" value="0.18" />
+      </div>
+      <div class="grupo">
+        <label>Valor min. <span id="valor-valor">0</span></label>
+        <input id="input-valor" type="number" min="0" max="1" step="0.01" value="0.2" />
+      </div>
+      <div class="grupo">
+        <label>Cor confirmada</label>
+        <div id="amostra-cor" class="amostra-cor">
+          <canvas id="canvas-cor" width="48" height="48"></canvas>
+        </div>
+        <button id="btn-cor-aplicar" type="button">Aplicar cor</button>
+      </div>
+      <div id="status-cor" class="grupo status"></div>
+    </section>
+
     <section id="painel-atalhos" class="atalhos oculto" aria-labelledby="titulo-atalhos">
       <div class="atalhos-cartao">
         <h2 id="titulo-atalhos">Atalhos</h2>
@@ -101,6 +138,10 @@
           <div>
             <dt><kbd>C</kbd></dt>
             <dd>Calibrar a mesa na mão</dd>
+          </div>
+          <div>
+            <dt><kbd>M</kbd></dt>
+            <dd>Calibrar cor</dd>
           </div>
           <div>
             <dt><kbd>B</kbd></dt>

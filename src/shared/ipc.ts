@@ -6,6 +6,8 @@ export const CANAIS = {
   salvarCalibracao: 'mira:salvar-calibracao',
   lerCalibracao: 'mira:ler-calibracao',
   listarCalibracoes: 'mira:listar-calibracoes',
+  excluirCalibracao: 'mira:excluir-calibracao',
+  renomearCalibracao: 'mira:renomear-calibracao',
 } as const
 
 export interface JanelaInfo {
@@ -21,4 +23,6 @@ export interface ApiMira {
   salvarCalibracao(calibracao: CalibracaoNormalizada): Promise<void>
   lerCalibracao(nome: string): Promise<CalibracaoNormalizada | null>
   listarCalibracoes(): Promise<string[]>
+  excluirCalibracao(nome: string): Promise<boolean>
+  renomearCalibracao(de: string, para: string): Promise<boolean>
 }
